@@ -184,6 +184,7 @@ TEST_CASE("Loaded amps and cabinets are swapped while playing, and memory is ret
                 s *= 0.5f;
             }
         }
+        [[nodiscard]] double rate() const noexcept override { return 48000.0; }
         std::atomic<int>& alive_;
         Counting(const Counting&) = delete;
         Counting& operator=(const Counting&) = delete;
@@ -217,4 +218,72 @@ TEST_CASE("Loaded amps and cabinets are swapped while playing, and memory is ret
         audio.join();
     }
     CHECK(alive.load() == 0);
+}
+
+TEST_CASE("Changing the amp or the order leaves no click in the echo")
+{
+    const std::vector<float> note = sine(48000.0, 110.0, 0.12f, 1.0);
+    using enum engine::AmpChoice;
+    using enum engine::CabinetChoice;
+    const std::vector<std::function<void(engine::Rack&)>> changes{
+        [](engine::Rack& r) { r.setAmp(true, modern, closed4x12); },
+        [](engine::Rack& r) { r.setAmp(true, british, open1x12); },
+        [](engine::Rack& r) { r.setOrder(std::array{drive, gate}, std::array{echo, reverb}); }};
+    for (std::size_t n = 0; n < changes.size(); ++n)
+    {
+        engine::GuitarEngine engine;
+        engine.rack().setAmp(true, british, closed4x12);
+        engine.rack().setOrder(std::array{gate, drive}, std::array{echo, reverb});
+        for (const PedalId id : {drive, echo, reverb})
+        {
+            engine.rack().setPedal(id, true);
+        }
+        engine.rack().setPedal(echo, 2, 10.0f);
+        ready(engine, 64);
+        run(engine, note, 64);
+        const float before = sharpest(run(engine, note, 64).left);
+        changes[n](engine.rack());
+        const float during = sharpest(run(engine, note, 64).left); // the first two repeats fall in here
+        run(engine, note, 64);
+        run(engine, note, 64);
+        run(engine, note, 64);
+        const float after = sharpest(run(engine, note, 64).left);
+        INFO("#" << n << ": before " << before << ", during " << during << ", after " << after);
+        CHECK(during <= 1.6f * std::max(before, after) + 0.0005f);
+    }
+}
+
+TEST_CASE("A pedal put back on the board does not play old sound")
+{
+    engine::GuitarEngine engine;
+    engine.rack().setOrder({}, std::array{echo});
+    engine.rack().setPedal(echo, true);
+    ready(engine, 64);
+    run(engine, guitar(48000.0, 0.5), 64);
+    engine.rack().setOrder({}, {});
+    const std::vector<float> silence(9600, 0.0f);
+    run(engine, silence, 64);
+    engine.rack().setOrder({}, std::array{echo});
+    CHECK(peak(run(engine, std::vector<float>(48000, 0.0f), 64).left) == 0.0f);
+}
+
+TEST_CASE("A board with every place taken, and pedals named twice, still ends")
+{
+    engine::GuitarEngine engine;
+    engine.rack().setOrder(all, all);
+    ready(engine, 64);
+    CHECK(finite(run(engine, guitar(48000.0, 0.1), 64).left));
+}
+
+TEST_CASE("A recording made for another sample rate is not played")
+{
+    engine::GuitarEngine engine;
+    engine.rack().setAmp(true, engine::AmpChoice::american, engine::CabinetChoice::recording);
+    engine.rack().give(std::make_unique<dsp::Impulse>(std::vector<float>(64, 0.1f), 48000.0, 48000.0));
+    ready(engine, 64, 96000.0);
+    const float raw = rms(run(engine, guitar(96000.0, 0.5), 64).left);
+    engine.rack().give(std::make_unique<dsp::Impulse>(std::vector<float>{0.0f}, 48000.0, 96000.0));
+    run(engine, guitar(96000.0, 0.5), 64);
+    CHECK(raw > 0.01f);                                               // the wrong one is left out
+    CHECK(rms(run(engine, guitar(96000.0, 0.5), 64).left) < 0.0001f); // the right one is used: here, silence
 }

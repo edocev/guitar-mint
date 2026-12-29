@@ -16,16 +16,19 @@ public:
     {
         buffer_.assign(std::bit_ceil(static_cast<std::size_t>(std::ceil(samples)) + 8), 0.0f);
         mask_ = buffer_.size() - 1;
-        at_ = 0;
+        at_ = used_ = 0;
     }
     void reset() noexcept
     {
-        std::ranges::fill(buffer_, 0.0f);
-        at_ = 0;
+        // Only what was written since the last time, so a pedal that was never used costs nothing to switch on.
+        std::fill_n(buffer_.begin() + 1, std::min(used_, mask_), 0.0f);
+        buffer_[0] = 0.0f;
+        at_ = used_ = 0;
     }
     void push(float x) noexcept RIG_NONBLOCKING
     {
         at_ = (at_ + 1) & mask_;
+        used_ += used_ <= mask_ ? 1 : 0;
         buffer_[at_] = x;
     }
     /// 0 is the newest sample.
@@ -51,6 +54,6 @@ public:
 
 private:
     std::vector<float> buffer_ = std::vector<float>(8, 0.0f);
-    std::size_t mask_ = 7, at_ = 0;
+    std::size_t mask_ = 7, at_ = 0, used_ = 0;
 };
 } // namespace rig::dsp

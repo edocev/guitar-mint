@@ -45,3 +45,40 @@ if(BUILD_TESTING)
   add_subdirectory("${catch2_dir}" "${PROJECT_BINARY_DIR}/catch2" EXCLUDE_FROM_ALL SYSTEM)
   list(APPEND CMAKE_MODULE_PATH "${catch2_dir}/extras")
 endif()
+
+# Neural Amp Modeler 98e6836 (2026-12-17) and the Eigen commit it is developed with.
+rig_fetch(nam
+  https://github.com/sdatkinson/NeuralAmpModelerCore/archive/98e6836298529c130241c3a54fc990a2c841f3ec.tar.gz
+  78bb9200775b2db303b4e998d430bb576a0bfd6d47ef6e4c42fba203336914d5 nam_dir)
+rig_fetch(eigen
+  https://gitlab.com/libeigen/eigen/-/archive/bc3b39870ecb690a623a3f49149a358b95c5781d/eigen-bc3b39870ecb690a623a3f49149a358b95c5781d.tar.gz
+  5f6557d1aca6e959a4b955c55f2935261fd30de59c0c79e35bc6d5cbe1de22d1 eigen_dir)
+# RNNoise 0.2 with its trained model
+rig_fetch(rnnoise
+  https://github.com/xiph/rnnoise/releases/download/v0.2/rnnoise-0.2.tar.gz
+  90fce4b00b9ff24c08dbfe31b82ffd43bae383d85c5535676d28b0a2b11c0d37 rnnoise_dir)
+
+# Both are neural networks and several times faster with the wide instructions of processors since about 2013.
+# Chosen by what the building computer can do. Turn off to build for older ones.
+include(CheckCXXSourceRuns)
+check_cxx_source_runs("int main() { return __builtin_cpu_supports(\"avx2\") && __builtin_cpu_supports(\"fma\") ? 0 : 1; }"
+  RIG_CPU_HAS_AVX2)
+option(RIG_AVX2 "Use AVX2 and FMA for amp captures and the noise filter" ${RIG_CPU_HAS_AVX2})
+add_library(rig_fast INTERFACE)
+target_compile_options(rig_fast INTERFACE -O3 -w $<$<BOOL:${RIG_AVX2}>:-mavx2 -mfma>)
+
+file(GLOB_RECURSE nam_sources "${nam_dir}/NAM/*.cpp")
+add_library(nam STATIC EXCLUDE_FROM_ALL ${nam_sources})
+target_compile_definitions(nam PUBLIC NAM_SAMPLE_FLOAT PRIVATE NAM_ENABLE_A2_FAST)
+target_include_directories(nam SYSTEM PUBLIC "${nam_dir}" "${eigen_dir}" "${nam_dir}/Dependencies/nlohmann")
+target_link_libraries(nam PRIVATE rig_fast)
+# Each kind of capture registers itself at start. Nothing refers to that code, so the linker would leave it out.
+target_link_options(nam INTERFACE "LINKER:--whole-archive,$<TARGET_FILE:nam>,--no-whole-archive")
+
+set(rnnoise_src "${rnnoise_dir}/src")
+add_library(rnnoise STATIC EXCLUDE_FROM_ALL
+  "${rnnoise_src}/denoise.c" "${rnnoise_src}/rnn.c" "${rnnoise_src}/pitch.c" "${rnnoise_src}/kiss_fft.c"
+  "${rnnoise_src}/celt_lpc.c" "${rnnoise_src}/nnet.c" "${rnnoise_src}/nnet_default.c"
+  "${rnnoise_src}/parse_lpcnet_weights.c" "${rnnoise_src}/rnnoise_data.c" "${rnnoise_src}/rnnoise_tables.c")
+target_include_directories(rnnoise SYSTEM PUBLIC "${rnnoise_dir}/include" PRIVATE "${rnnoise_src}")
+target_link_libraries(rnnoise PRIVATE rig_fast)

@@ -24,6 +24,11 @@ public:
             step_ = (target - value_) / static_cast<float>(steps_);
         }
     }
+    void jump(float value) noexcept RIG_NONBLOCKING
+    {
+        value_ = target_ = value;
+        left_ = 0;
+    }
     float next() noexcept RIG_NONBLOCKING
     {
         if (left_ > 0)

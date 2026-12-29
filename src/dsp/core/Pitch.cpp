@@ -26,7 +26,7 @@ void PitchTap::push(float x) noexcept RIG_NONBLOCKING
     {
         at_ = 0;
         const std::size_t n = written_.load(std::memory_order_relaxed);
-        ring_[n % size].store(y, std::memory_order_relaxed);
+        ring_[n % size].store(y, std::memory_order_release);
         written_.store(n + 1, std::memory_order_release);
     }
 }

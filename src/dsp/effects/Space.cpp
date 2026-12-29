@@ -37,7 +37,7 @@ void Echo::set(std::span<const float> controls) noexcept RIG_NONBLOCKING
         time_.reset(target_);
         fresh_ = false;
     }
-    repeats_.set(controls[1] * 0.092f); // 92% at most, so it always ends
+    repeats_.set(std::clamp(controls[1], 0.0f, 10.0f) * 0.092f); // 92% at most, so it always ends
     mix_.set(controls[2] / 10.0f);
 }
 

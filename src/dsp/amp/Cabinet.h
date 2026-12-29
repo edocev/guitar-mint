@@ -19,9 +19,11 @@ public:
     Impulse(std::span<const float> recording, double recordedRate, double sampleRate);
     void reset() noexcept RIG_NONBLOCKING;
     [[nodiscard]] float process(float x) noexcept RIG_NONBLOCKING;
+    [[nodiscard]] double rate() const noexcept RIG_NONBLOCKING { return rate_; }
     [[nodiscard]] std::size_t size() const noexcept { return taps_.size(); }
 
 private:
+    double rate_;
     std::vector<float> taps_;    // newest last
     std::vector<float> history_; // everything twice, so that a full window is always in one piece
     std::size_t at_ = 0;

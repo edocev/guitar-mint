@@ -17,6 +17,8 @@ public:
     Capture(Capture&&) = delete;
     Capture& operator=(Capture&&) = delete;
 
+    /// The only sample rate it is right for.
+    [[nodiscard]] virtual double rate() const noexcept RIG_NONBLOCKING = 0;
     /// Works in place on at most `tick` samples.
     virtual void process(std::span<float> samples) noexcept RIG_NONBLOCKING = 0;
 };

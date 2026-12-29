@@ -38,7 +38,7 @@ double sinc(double x) noexcept
 }
 } // namespace
 
-Impulse::Impulse(std::span<const float> recording, double recordedRate, double sampleRate)
+Impulse::Impulse(std::span<const float> recording, double recordedRate, double sampleRate) : rate_(sampleRate)
 {
     const double step = recordedRate / sampleRate;
     const auto longest = static_cast<std::size_t>(longestSeconds * sampleRate);
