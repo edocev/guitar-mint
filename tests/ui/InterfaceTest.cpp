@@ -1,0 +1,449 @@
+#include "ui/MainView.h"
+
+#include <catch2/catch_session.hpp>
+#include <catch2/catch_test_macros.hpp>
+#include <iostream>
+
+using namespace rig;
+using namespace rig::ui;
+using enum app::EffectId;
+
+namespace
+{
+/// Sends the events a real mouse would, to whatever is under the point.
+class Mouse
+{
+public:
+    explicit Mouse(juce::Component& root) : root_(root) {}
+
+    void press(juce::Component& target) { press(target, target.getLocalBounds().getCentre()); }
+    void press(juce::Component& target, juce::Point<int> at)
+    {
+        const juce::Point<int> inRoot = root_.getLocalPoint(&target, at);
+        juce::Component* hit = root_.getComponentAt(inRoot);
+        REQUIRE((hit == &target || target.isParentOf(hit))); // nothing covers the control
+        target_ = &target;
+        down_ = now_ = at.toFloat();
+        target.mouseEnter(event());
+        target.mouseDown(event());
+    }
+    void drag(int dx, int dy)
+    {
+        now_ = down_.translated(static_cast<float>(dx), static_cast<float>(dy));
+        target_->mouseDrag(event());
+    }
+    void release()
+    {
+        target_->mouseUp(event());
+        target_->mouseExit(event());
+    }
+    void click(juce::Component& target)
+    {
+        press(target);
+        release();
+    }
+
+private:
+    juce::MouseEvent event()
+    {
+        const juce::Time when = juce::Time::getCurrentTime();
+        return {juce::Desktop::getInstance().getMainMouseSource(),
+                now_,
+                juce::ModifierKeys::leftButtonModifier,
+                juce::MouseInputSource::defaultPressure,
+                juce::MouseInputSource::defaultOrientation,
+                juce::MouseInputSource::defaultRotation,
+                juce::MouseInputSource::defaultTiltX,
+                juce::MouseInputSource::defaultTiltY,
+                target_,
+                target_,
+                when,
+                down_,
+                when,
+                1,
+                now_ != down_};
+    }
+    juce::Component& root_;
+    juce::Component* target_ = nullptr;
+    juce::Point<float> down_, now_;
+};
+
+struct App
+{
+    MainView view{false};
+    App() { view.setVisible(true); }
+    Mouse mouse{view};
+    app::RigModel& model = view.model();
+    PedalView& pedal(app::EffectId id) { return *view.board().pedal(id); }
+    bool key(int code, juce::ModifierKeys mods = {}) { return view.keyPressed(juce::KeyPress(code, mods, 0)); }
+    juce::Image picture() { return view.createComponentSnapshot(view.getLocalBounds(), true, 1.0f); }
+};
+
+void save(const juce::Image& image, const juce::String& name)
+{
+    const juce::String folder = juce::SystemStats::getEnvironmentVariable("RIG_SHOTS", {});
+    if (folder.isNotEmpty())
+    {
+        const juce::File file = juce::File(folder).getChildFile(name + ".png");
+        file.deleteFile();
+        juce::FileOutputStream out(file);
+        juce::PNGImageFormat().writeImageToStream(image, out);
+    }
+}
+
+/// How many pixels differ between two pictures of the same size, inside an area.
+int difference(const juce::Image& a, const juce::Image& b, juce::Rectangle<int> area)
+{
+    int count = 0;
+    for (int y = area.getY(); y < area.getBottom(); ++y)
+    {
+        for (int x = area.getX(); x < area.getRight(); ++x)
+        {
+            count += a.getPixelAt(x, y) != b.getPixelAt(x, y) ? 1 : 0;
+        }
+    }
+    return count;
+}
+
+float contrast(juce::Colour a, juce::Colour b)
+{
+    const auto luminance = [](juce::Colour c)
+    {
+        const auto linear = [](float v) { return v <= 0.03928f ? v / 12.92f : std::pow((v + 0.055f) / 1.055f, 2.4f); };
+        return 0.2126f * linear(c.getFloatRed()) + 0.7152f * linear(c.getFloatGreen()) +
+               0.0722f * linear(c.getFloatBlue());
+    };
+    const float x = luminance(a);
+    const float y = luminance(b);
+    return (juce::jmax(x, y) + 0.05f) / (juce::jmin(x, y) + 0.05f);
+}
+} // namespace
+
+TEST_CASE("A footswitch acts on the way down, stays down while held and springs back")
+{
+    App app;
+    Footswitch& button = app.pedal(chorus).footswitch();
+    app.mouse.press(button);
+    CHECK(app.model.isOn(chorus));
+    CHECK(button.getToggleState());
+    CHECK(button.isDown());
+    app.mouse.release();
+    CHECK_FALSE(button.isDown());
+    CHECK(app.model.isOn(chorus)); // letting go changes nothing
+    app.mouse.click(button);
+    CHECK_FALSE(app.model.isOn(chorus));
+}
+
+TEST_CASE("Switching a pedal changes its light and never its paint")
+{
+    App app;
+    PedalView& pedal = app.pedal(chorus);
+    const juce::Image off = app.picture();
+    app.mouse.click(pedal.footswitch());
+    const juce::Image on = app.picture();
+    const juce::Rectangle<int> whole = app.view.getLocalArea(&pedal, pedal.body());
+    const juce::Rectangle<int> light =
+        app.view.getLocalArea(&pedal.footswitch(), pedal.footswitch().lampArea()).expanded(2);
+    const juce::Rectangle<int> cap =
+        app.view.getLocalArea(&pedal.footswitch(), pedal.footswitch().switchArea()).expanded(6);
+    CHECK(difference(off, on, light) > 100);
+    CHECK(difference(off, on, whole.withBottom(cap.getY() - 1)) == 0);
+}
+
+TEST_CASE("Knobs turn with the mouse, a drag is one undo step, a double click resets")
+{
+    App app;
+    Dial& knob = app.pedal(drive).dial(0);
+    app.mouse.press(knob);
+    app.mouse.drag(0, -20);
+    app.mouse.drag(0, -50);
+    app.mouse.release();
+    CHECK(app.model.value(drive, 0) > 6.0f);
+    CHECK(app.view.undoKey().isVisible());
+    CHECK(app.view.saveKey().isVisible());
+    app.mouse.click(app.view.undoKey());
+    CHECK(app.model.value(drive, 0) == 4.0f);
+    CHECK_FALSE(app.view.undoKey().isVisible());
+    CHECK_FALSE(app.view.saveKey().isVisible());
+}
+
+TEST_CASE("Every control answers to the keyboard and has a name")
+{
+    App app;
+    int checked = 0;
+    const std::function<void(juce::Component&)> visit = [&](juce::Component& c)
+    {
+        if (auto* slider = dynamic_cast<juce::Slider*>(&c))
+        {
+            const double before = slider->getValue();
+            CHECK(slider->getWantsKeyboardFocus());
+            CHECK(slider->getTitle().isNotEmpty());
+            slider->keyPressed(
+                juce::KeyPress(before < slider->getMaximum() ? juce::KeyPress::upKey : juce::KeyPress::downKey));
+            CHECK(slider->getValue() != before);
+            ++checked;
+        }
+        else if (auto* button = dynamic_cast<juce::Button*>(&c))
+        {
+            CHECK(button->getWantsKeyboardFocus());
+            CHECK(button->getTitle().isNotEmpty());
+            ++checked;
+        }
+        else if (auto* box = dynamic_cast<juce::ComboBox*>(&c))
+        {
+            CHECK(box->getTitle().isNotEmpty());
+            ++checked;
+            return;
+        }
+        for (juce::Component* child : c.getChildren())
+        {
+            visit(*child);
+        }
+    };
+    visit(app.view);
+    CHECK(checked > 70);
+}
+
+TEST_CASE("Dragging a pedal moves it along the board and past the amp")
+{
+    App app;
+    PedalView& pedal = app.pedal(gate);
+    const int echoX = app.pedal(echo).getBounds().getCentreX();
+    app.mouse.press(pedal.handle());
+    app.mouse.drag(echoX + 40 - pedal.getBounds().getCentreX(), 0);
+    app.mouse.release();
+    CHECK(app.model.rig().before == std::vector{wah, drive});
+    CHECK(app.model.rig().after == std::vector{chorus, echo, gate, reverb});
+    app.model.undo();
+    CHECK(app.model.rig().before.front() == gate);
+}
+
+TEST_CASE("A pedal dropped where it was changes nothing and returns to its place")
+{
+    App app;
+    PedalView& pedal = app.pedal(wah);
+    const juce::Rectangle<int> home = pedal.getBounds();
+    app.mouse.press(pedal.handle());
+    app.mouse.drag(10, 3);
+    CHECK(pedal.getBounds() != home);
+    app.mouse.release();
+    CHECK(pedal.getBounds() == home);
+    CHECK_FALSE(app.model.canUndo());
+}
+
+TEST_CASE("Any number of pedals fits on the board without overlapping")
+{
+    App app;
+    const auto check = [&app]
+    {
+        const std::vector<app::EffectId> order = app.model.order();
+        int right = 0;
+        for (const app::EffectId id : order)
+        {
+            PedalView& pedal = app.pedal(id);
+            const juce::Rectangle<int> body = pedal.body() + pedal.getPosition();
+            CHECK(body.getX() >= right + 12);
+            CHECK(body.getRight() <= MainView::designWidth - 26);
+            CHECK(body.getWidth() >= 120);
+            right = body.getRight();
+            const Footswitch& button = pedal.footswitch();
+            CHECK(button.switchArea().getWidth() >= 50);
+            CHECK(button.lampArea().getCentreX() + 11 < button.switchArea().getX() + 6);
+        }
+    };
+    check();
+    app.model.add(fuzz, app::Side::beforeAmp);
+    check();
+    app.model.add(phaser, app::Side::beforeAmp);
+    check();
+    save(app.picture(), "eight-pedals");
+    for (const app::EffectId id : app.model.order())
+    {
+        app.model.place(id, app::Side::beforeAmp, 0);
+    }
+    check(); // all on one side
+    save(app.picture(), "one-side");
+    for (const app::EffectId id : app.model.order())
+    {
+        app.model.remove(id);
+        check();
+    }
+    CHECK(app.view.board().addKey(app::Side::beforeAmp).isVisible());
+    save(app.picture(), "empty-board");
+}
+
+TEST_CASE("Each amp has its own look, and choosing one keeps the knobs")
+{
+    App app;
+    AmpPanel& amp = app.view.board().amp();
+    const juce::Rectangle<int> area = app.view.getLocalArea(&amp, amp.getLocalBounds().reduced(26));
+    std::vector<juce::Image> pictures;
+    for (std::size_t i = 0; i < app::amps().size(); ++i)
+    {
+        amp.amps().setSelectedId(static_cast<int>(i) + 1, juce::sendNotificationSync);
+        CHECK(app.model.rig().amp == i);
+        CHECK(app.model.rig().ampValues[0] == 5.0f);
+        pictures.push_back(app.picture());
+        save(pictures.back().getClippedImage(area), "amp-" + juce::String(static_cast<int>(i)));
+    }
+    for (std::size_t i = 1; i < pictures.size(); ++i)
+    {
+        CHECK(difference(pictures[0], pictures[i], area) > area.getWidth() * area.getHeight() / 3);
+    }
+}
+
+TEST_CASE("Presets load from the list, and undo puts the list back")
+{
+    App app;
+    app.view.presets().setSelectedId(4, juce::sendNotificationSync);
+    CHECK(app.model.value(reverb, 0) == 9.0f);
+    CHECK(app.pedal(reverb).dial(0).getValue() == 9.0);
+    CHECK(app.key('z', juce::ModifierKeys::ctrlModifier));
+    CHECK(app.view.presets().getSelectedId() == 2);
+    CHECK(app.pedal(reverb).dial(0).getValue() == 4.5);
+}
+
+TEST_CASE("Number keys press pedals once, however long they are held")
+{
+    App app;
+    CHECK(app.key('4'));
+    CHECK(app.key('4')); // auto repeat
+    CHECK(app.model.isOn(chorus));
+    CHECK(app.pedal(chorus).footswitch().isDown());
+    app.view.keyStateChanged(false);
+    CHECK_FALSE(app.pedal(chorus).footswitch().isDown());
+    CHECK(app.key('9')); // no ninth pedal
+    app.view.showChannel(engine::Channel::mic);
+    CHECK_FALSE(app.key('1'));
+}
+
+TEST_CASE("Tuner, settings and mute")
+{
+    App app;
+    CHECK(app.key('t'));
+    CHECK(app.view.screen() == MainView::Screen::tuner);
+    CHECK(app.view.tuner().verdict() == "Play a string");
+    app.view.tuner().setCents(-21.6f);
+    CHECK(app.view.tuner().verdict() == "22 cents flat");
+    app.view.tuner().setCents(1.2f);
+    CHECK(app.view.tuner().verdict() == "In tune");
+    app.mouse.click(app.view.tuner().stringKey(3));
+    CHECK(app.view.tuner().string() == 3);
+    CHECK(app.key(juce::KeyPress::escapeKey));
+    CHECK(app.view.screen() == MainView::Screen::main);
+    app.mouse.click(app.view.muteKey());
+    CHECK(app.view.muted());
+    CHECK_FALSE(app.view.micMuted());
+}
+
+TEST_CASE("The mic desk folds sections that are off and says when you are muted")
+{
+    App app;
+    app.view.showChannel(engine::Channel::mic);
+    MicDesk& desk = app.view.desk();
+    CHECK(desk.dial(app::MicId::compressor, 0).isVisible());
+    CHECK_FALSE(desk.dial(app::MicId::deEsser, 0).isVisible());
+    app.mouse.click(desk.heading(app::MicId::deEsser));
+    CHECK(desk.dial(app::MicId::deEsser, 0).isVisible());
+    CHECK(desk.sign() == "Calls can hear you");
+    app.mouse.click(desk.muteKey());
+    CHECK(desk.sign() == "You are muted");
+    CHECK_FALSE(app.view.muted());
+    save(app.picture(), "mic-muted");
+}
+
+TEST_CASE("Mic sections fit with everything on and everything off")
+{
+    App app;
+    app.view.showChannel(engine::Channel::mic);
+    MicDesk& desk = app.view.desk();
+    const auto check = [&desk]
+    {
+        int right = 0;
+        for (const app::MicSpec& spec : app::micSections())
+        {
+            const juce::Rectangle<int> heading = desk.heading(spec.id).getBounds();
+            CHECK(heading.getX() >= right);
+            CHECK(heading.getRight() <= MainView::designWidth - 26);
+            right = heading.getRight();
+        }
+    };
+    for (const bool on : {true, false})
+    {
+        for (const app::MicSpec& spec : app::micSections())
+        {
+            if (spec.id != app::MicId::gain && app.model.isOn(spec.id) != on)
+            {
+                app.model.toggle(spec.id);
+            }
+        }
+        check();
+        save(app.picture(), on ? "mic-all-on" : "mic-all-off");
+    }
+}
+
+TEST_CASE("Meters rest at zero without sound and move with the demo signal")
+{
+    MainView quiet(false);
+    MainView demo(true);
+    const juce::Image before = demo.createComponentSnapshot(demo.getLocalBounds());
+    const juce::Image still = quiet.createComponentSnapshot(quiet.getLocalBounds());
+    for (int i = 0; i < 90; ++i)
+    {
+        quiet.tick(1.0f / 60.0f);
+        demo.tick(1.0f / 60.0f);
+    }
+    const juce::Rectangle<int> meters(0, 722, 420, 120);
+    CHECK(difference(still, quiet.createComponentSnapshot(quiet.getLocalBounds()), quiet.getLocalBounds()) == 0);
+    CHECK(difference(before, demo.createComponentSnapshot(demo.getLocalBounds()), meters) > 200);
+}
+
+TEST_CASE("Paint and lettering have enough contrast")
+{
+    for (const app::EffectSpec& spec : app::effects())
+    {
+        CHECK(contrast(paintOf(spec.family), inkOn(spec.family)) >= 4.5f);
+    }
+}
+
+TEST_CASE("Pictures of every screen")
+{
+    App app;
+    save(app.picture(), "guitar");
+    app.view.showScreen(MainView::Screen::settings);
+    save(app.picture(), "settings");
+    app.view.showScreen(MainView::Screen::tuner);
+    app.view.tuner().setCents(-22.0f);
+    save(app.picture(), "tuner");
+    app.view.showChannel(engine::Channel::mic);
+    save(app.picture(), "mic");
+    CHECK(app.picture().getBounds() == app.view.getLocalBounds());
+}
+
+namespace
+{
+/// JUCE only logs its internal checks. Here they fail the run.
+struct AssertionCounter final : juce::Logger
+{
+    void logMessage(const juce::String& message) override
+    {
+        failures += message.contains("Assertion failure") ? 1 : 0;
+        std::cerr << message << std::endl;
+    }
+    int failures = 0;
+};
+} // namespace
+
+int main(int argc, char* argv[])
+{
+    AssertionCounter log;
+    juce::Logger::setCurrentLogger(&log);
+    const juce::ScopedJuceInitialiser_GUI juce;
+    Look look;
+    juce::LookAndFeel::setDefaultLookAndFeel(&look);
+    setCalm(true); // no waiting for animations
+    const int result = Catch::Session().run(argc, argv);
+    juce::LookAndFeel::setDefaultLookAndFeel(nullptr);
+    juce::Logger::setCurrentLogger(nullptr);
+    return result != 0 ? result : (log.failures > 0 ? 1 : 0);
+}

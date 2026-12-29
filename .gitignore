@@ -1,0 +1,10 @@
+/build/
+/.deps/
+/.venv/
+__pycache__/
+.claude/settings.local.json
+CMakeUserPresets.json
+
+# Third-party design tool, installed locally (github.com/pbakaus/impeccable, Apache-2.0)
+.claude/skills/impeccable/
+.impeccable/

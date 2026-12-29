@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guitar and Mic: design mockup 6</title>
+<style>
+@font-face { font-family: Sofia; src: url(../../assets/fonts/SofiaSans.ttf); font-weight: 1 1000; }
+@font-face { font-family: SofiaCond; src: url(../../assets/fonts/SofiaSansCondensed.ttf); font-weight: 1 1000; }
+@font-face { font-family: SofiaX; src: url(../../assets/fonts/SofiaSansExtraCondensed.ttf); font-weight: 1 1000; }
+:root {
+  --board: #b3b6b1; --board-low: #9da19c; --ink: #17191a; --ink-2: #2b3032; --white: #f4f5f1;
+  --dirt: #bf411d; --move: #e3b23c; --space: #235d71; --utility: #dcded8; --lamp: #ff4630; --go: #1f6a48;
+}
+* { box-sizing: border-box; margin: 0; }
+html { background: #555b59; }
+body { font: 500 16px/1.35 Sofia, sans-serif; color: var(--ink); min-height: 100vh; display: grid; place-content: center; justify-items: center; gap: 12px; padding: 16px; grid-template-columns: minmax(0, 1264px); }
+button, select { font: inherit; color: inherit; border-radius: 3px; }
+button { border: 0; background: none; cursor: pointer; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.dark :focus-visible, .foot:focus-visible { outline-color: var(--white); }
+::selection { background: var(--ink); color: var(--white); }
+.app { width: 100%; min-height: 800px; background: var(--board); display: flex; flex-direction: column; }
+
+.top { display: flex; align-items: center; gap: 10px; padding: 18px 26px 14px; }
+.tabs { display: flex; margin-right: 26px; }
+.tabs button { font: 700 22px/1 SofiaCond; padding: 12px 20px 11px; }
+.tabs [aria-selected=true] { background: var(--ink); color: var(--white); }
+.tabs button:not([aria-selected=true]):hover, .plain:hover { background: var(--board-low); }
+.plain { padding: 11px 14px; font-weight: 600; } .plain[aria-pressed=true] { background: var(--ink); color: var(--white); }
+.grow { flex: 1; }
+select { appearance: none; background: transparent url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="12" height="8"><path d="M1 1l5 5 5-5" fill="none" stroke="%2317191a" stroke-width="2"/></svg>') no-repeat right 12px center; border: 2px solid var(--ink); padding: 8px 36px 8px 12px; font-weight: 600; cursor: pointer; }
+.top select { font: 700 22px/1.1 SofiaCond; min-width: 190px; }
+
+.notice { display: flex; align-items: center; gap: 20px; padding: 12px 26px; background: var(--ink); color: var(--white); font-weight: 600; }
+.notice button { background: var(--white); color: var(--ink); padding: 8px 14px; font-weight: 700; margin-left: auto; white-space: nowrap; }
+[hidden] { display: none !important; }
+
+main { padding: 8px 26px 20px; min-width: 0; flex: 1; }
+
+/* guitar: everything hangs on one patched line */
+.rig { display: grid; grid-template-columns: 1fr 1fr; column-gap: 34px; }
+.group h2 { font: 600 16px/1 Sofia; margin-bottom: 10px; }
+.pedals { display: flex; gap: 12px; }
+.pedal { --p: var(--utility); --on: var(--ink); position: relative; flex: 1 1 0; min-width: 0; max-width: 200px; height: 330px; background: var(--p); color: var(--on); border-radius: 4px; display: flex; flex-direction: column; padding: 14px 12px 12px; }
+.pedal + .pedal::before { content: ""; position: absolute; left: -12px; width: 12px; height: 5px; background: var(--ink); top: 176px; }
+.dirt { --p: var(--dirt); --on: #fff; } .move { --p: var(--move); } .space { --p: var(--space); --on: #fff; }
+
+.pedal.drag { transform: translateY(-10px); z-index: 2; }
+.knobs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 4px; align-content: start; height: 178px; }
+.knobs .ctl:nth-child(3):last-child { grid-column: 1 / -1; }
+.ctl { text-align: center; touch-action: none; cursor: ns-resize; border-radius: 3px; line-height: 1.15; }
+.ctl:focus-visible { outline-color: currentColor; }
+.ctl svg { display: block; margin: 0 auto 3px; width: 46px; height: 46px; overflow: visible; }
+.ctl span { display: block; font: 600 15px/1.1 SofiaCond; } .ctl b { display: block; font: 500 15px/1.15 SofiaCond; font-variant-numeric: tabular-nums; }
+.name { font: 800 41px/1 SofiaX; letter-spacing: -.005em; text-align: left; cursor: grab; touch-action: none; margin: auto 0 9px; padding: 0; color: inherit; white-space: nowrap; }
+.more { position: absolute; right: 7px; top: 270px; margin-top: -38px; width: 28px; height: 30px; color: inherit; } .more svg { width: 16px; display: block; margin: auto; }
+.add { flex: 0 0 44px; border: 2px solid var(--ink-2); font: 600 17px/1 SofiaCond; } .add span { writing-mode: vertical-rl; transform: rotate(180deg); } .add:hover { background: var(--board-low); }
+
+.amp { grid-column: 1 / -1; margin-top: 24px; position: relative; background: var(--ink); color: var(--white); border-radius: 4px; padding: 20px 24px 18px; display: grid; grid-template-columns: 236px 1fr 150px; gap: 30px; align-items: center; }
+.amp::before, .amp::after { content: ""; position: absolute; top: -24px; width: 5px; height: 24px; background: var(--ink); } .amp::before { left: var(--in, 40%); } .amp::after { left: var(--out, 60%); }
+.amp h2 { font: 800 58px/.9 SofiaX; }
+.amp .files { display: grid; gap: 8px; margin-top: 12px; } .amp select { width: 100%; border-color: #7c8486; background-image: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="12" height="8"><path d="M1 1l5 5 5-5" fill="none" stroke="%23f4f5f1" stroke-width="2"/></svg>'); padding-block: 6px; } option { color: #111; background: #fff; }
+.dials { display: flex; justify-content: space-between; } .dials .ctl { width: 104px; } .dials svg { width: 96px; height: 88px; } .dials span { font-size: 18px; }
+
+/* mic: a desk of faders on one baseline */
+.live { display: flex; align-items: center; background: var(--go); color: #fff; border-radius: 4px; padding: 20px 24px; gap: 30px; } .live.muted { background: var(--dirt); }
+.live h1 { font: 800 60px/.95 SofiaX; } .live p { font-size: 17px; margin-top: 4px; }
+.live .big { margin-left: auto; background: #fff; color: var(--ink); font: 700 26px/1 SofiaCond; padding: 20px 30px; min-width: 190px; }
+.desk { margin-top: 14px; background: var(--utility); border-radius: 4px; display: flex; padding: 18px 8px 16px; }
+.sec { flex: var(--n) 1 0; min-width: 0; padding: 0 10px; border-left: 2px solid var(--board); } .sec:first-child { border: 0; }
+.sec h2 { font: 800 27px/1 SofiaX; white-space: nowrap; } .faders { display: flex; margin-top: 14px; }
+.sw { display: flex; align-items: center; gap: 8px; margin-top: 8px; font: 700 17px/1 SofiaCond; padding: 7px 10px 7px 8px; border: 2px solid var(--ink); } .sw::before { content: ""; width: 12px; height: 12px; border-radius: 50%; border: 2px solid currentColor; } .sw[aria-checked=true] { background: var(--ink); color: var(--white); } .sw[aria-checked=true]::before { background: var(--lamp); border-color: var(--lamp); }
+.sec .ctl { flex: 1; min-width: 0; } .sec .ctl svg { width: 52px; height: 214px; max-width: 100%; } .sec .ctl b { font-size: 16px; }
+.sec.off .faders { color: #5a6163; } .fixed { height: 33px; margin-top: 8px; }
+.hear { display: flex; align-items: center; gap: 16px; margin-top: 14px; } .hear .sw { margin: 0; }
+
+/* tuner and settings take over the screen, no pop-ups */
+.tuner { display: grid; grid-template-columns: 340px 1fr; align-items: center; gap: 40px; height: 100%; } .tuner .note { font: 800 440px/.72 SofiaX; text-align: center; padding-top: 40px; }
+.tuner h1 { font: 800 60px/1 SofiaX; } .tuner svg { width: 100%; margin: 22px 0 26px; display: block; } .strings { display: flex; gap: 8px; } .strings button { width: 62px; height: 56px; border: 2px solid var(--ink); font: 700 24px/1 SofiaCond; } .strings [aria-pressed=true] { background: var(--ink); color: var(--white); }
+.settings { max-width: 760px; } .settings h1 { font: 800 60px/1 SofiaX; margin: 10px 0 20px; } .row { display: grid; grid-template-columns: 1fr 340px; gap: 30px; align-items: center; padding: 13px 0; border-top: 2px solid var(--board-low); } .row label, .row > span { font-weight: 700; } .row small { display: block; font-size: 15px; font-weight: 500; } .row .sw { margin: 0; justify-self: start; }
+
+footer { background: var(--board-low); padding: 14px 26px; display: grid; grid-template-columns: 1fr 1fr 250px auto; gap: 8px 30px; align-items: center; }
+.meter { display: grid; grid-template-columns: 30px 1fr 64px; gap: 10px; align-items: center; font-weight: 600; } .meter div { height: 14px; background: var(--ink); position: relative; } .meter i { position: absolute; inset: 3px; right: auto; width: calc((100% - 6px) * var(--v, 0)); background: var(--white); } .meter.hot i { background: var(--lamp); } .meter output { font-variant-numeric: tabular-nums; }
+.vol { display: flex; gap: 12px; align-items: center; font-weight: 600; } input[type=range] { appearance: none; flex: 1; min-width: 0; height: 26px; background: linear-gradient(var(--ink), var(--ink)) center / 100% 4px no-repeat; cursor: pointer; } input::-webkit-slider-thumb { appearance: none; width: 14px; height: 26px; background: var(--ink); border-radius: 2px; } input::-moz-range-thumb { width: 14px; height: 26px; background: var(--ink); border-radius: 2px; border: 0; }
+.mute { border: 2px solid var(--ink); font: 700 19px/1 SofiaCond; padding: 11px 20px; min-width: 104px; } .mute[aria-pressed=true] { background: var(--dirt); border-color: var(--dirt); color: #fff; }
+.facts { grid-column: 1 / -1; display: flex; gap: 26px; font-size: 15px; }
+.menu { position: absolute; z-index: 9; background: var(--white); border: 2px solid var(--ink); border-radius: 3px; padding: 4px; display: grid; min-width: 210px; } .menu button { text-align: left; padding: 9px 12px; font-weight: 600; } .menu button:hover, .menu button:focus-visible { background: var(--utility); outline-offset: -3px; } .menu small { display: block; font-size: 14px; font-weight: 500; }
+.preview { color: var(--white); font-size: 15px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; } .preview button { padding: 5px 10px; text-decoration: underline; text-underline-offset: 3px; } .preview [aria-pressed=true] { background: var(--white); color: var(--ink); text-decoration: none; }
+@media (max-width: 1080px) { .rig { grid-template-columns: 1fr; row-gap: 22px; } .amp { order: 1; grid-template-columns: 1fr; margin: 0; } .amp::before, .amp::after { display: none; } .group:last-of-type { order: 2; } .dials { flex-wrap: wrap; gap: 12px; justify-content: flex-start; } .top { flex-wrap: wrap; } .desk { flex-wrap: wrap; row-gap: 26px; } .sec { flex: 0 1 auto; } .sec .ctl { width: 64px; } .live { flex-wrap: wrap; } .live .big { margin: 0; } footer { grid-template-columns: 1fr 1fr; } .facts { flex-wrap: wrap; gap: 4px 20px; } .tuner { grid-template-columns: 1fr; } .tuner .note { font-size: 260px; } .row { grid-template-columns: 1fr; gap: 8px; } }
+@media (max-width: 640px) { .pedals { flex-wrap: wrap; } .pedal { flex: 1 1 140px; } .pedal::before { display: none; } .add { flex: 1 1 100%; height: 44px; } .add span { writing-mode: initial; transform: none; } footer { grid-template-columns: 1fr; } }
+
+/* ---- material and light: one lamp above the board, everything is lit from the top ---- */
+:root { --board: #343836; --board-low: #262a28; --onboard: #eceee8;
+  --grain: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="180" height="180"><filter id="n"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="4" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 .5  0 0 0 0 .5  0 0 0 0 .5  0 0 0 1.1 -.35"/></filter><rect width="180" height="180" filter="url(%23n)" opacity=".34"/></svg>');
+  --brushed: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="420"><filter id="b" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".006 .85" numOctaves="2" seed="9"/><feColorMatrix values="0 0 0 0 .2  0 0 0 0 .2  0 0 0 0 .2  0 0 0 .9 -.3"/></filter><rect width="1400" height="420" filter="url(%23b)" opacity=".5"/></svg>'); }
+html { background: #191c1b; }
+.app { background: var(--grain), radial-gradient(130% 90% at 50% 0, #4a4f4c, var(--board) 55%, #262a28); background-blend-mode: soft-light, normal; color: var(--onboard); box-shadow: 0 24px 60px rgba(0,0,0,.5); border-radius: 6px; overflow: hidden; }
+:focus-visible { outline-color: var(--onboard); }
+.tabs { background: #1b1e1d; border-radius: 5px; padding: 4px; box-shadow: inset 0 2px 5px rgba(0,0,0,.6), 0 1px 0 rgba(255,255,255,.12); }
+.tabs button { color: #b9beb8; } .tabs button:not([aria-selected=true]):hover, .plain:hover { background: rgba(255,255,255,.1); }
+.tabs [aria-selected=true], .plain[aria-pressed=true] { background: linear-gradient(#f2f3ee, #cfd2cb); color: var(--ink); box-shadow: 0 2px 4px rgba(0,0,0,.45), inset 0 1px 0 #fff; }
+.top select, .row select { color: var(--onboard); background-color: #1b1e1d; border-color: #6d7471; } select { background-image: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="12" height="8"><path d="M1 1l5 5 5-5" fill="none" stroke="%23f4f5f1" stroke-width="2"/></svg>'); }
+
+.pedal { border-radius: 9px; background: var(--grain), linear-gradient(rgba(255,255,255,.2), transparent 34%, rgba(0,0,0,.2)), var(--p); background-blend-mode: overlay, normal, normal; box-shadow: inset 0 1.5px 0 rgba(255,255,255,.5), inset 0 -4px 0 rgba(0,0,0,.28), 0 3px 3px rgba(0,0,0,.35), 0 16px 22px rgba(0,0,0,.42); transition: transform .18s, box-shadow .18s, background-color .3s; }
+
+.pedal.drag { transform: translateY(-14px) rotate(-1.2deg); box-shadow: inset 0 1.5px 0 rgba(255,255,255,.5), inset 0 -4px 0 rgba(0,0,0,.28), 0 34px 38px rgba(0,0,0,.5); }
+.pedal + .pedal::before { height: 11px; top: 172px; background: linear-gradient(#f3f3ef, #8b908d 45%, #4b504e); box-shadow: 0 5px 5px rgba(0,0,0,.4); }
+.dirt .name, .space .name { text-shadow: 0 1px 0 rgba(0,0,0,.35); } .ctl svg { width: 56px; height: 56px; } .knobs { gap: 4px; height: 186px; }
+.big:active, .mute:active { transform: translateY(3px); }
+/* a jewel lamp: dark lens when off, light spills on the switch when on */
+.add { border: 2px dashed #7f8683; border-radius: 9px; color: var(--onboard); } .add:hover { background: rgba(255,255,255,.08); }
+
+.amp, .desk { color: var(--ink); background: var(--brushed), linear-gradient(#e4e5e0, #b9bcb6 55%, #a3a7a1); border-radius: 9px; box-shadow: inset 0 1.5px 0 #fff, inset 0 -4px 0 rgba(0,0,0,.25), 0 3px 3px rgba(0,0,0,.35), 0 18px 26px rgba(0,0,0,.45); }
+.amp { grid-template-columns: 236px 1fr 176px; }
+.amp::before, .amp::after { width: 11px; margin-left: -3px; background: linear-gradient(90deg, #f3f3ef, #8b908d 45%, #4b504e); z-index: -1; } .rig { isolation: isolate; }
+.amp select { color: var(--white); background-color: #1f2322; border-color: #1f2322; box-shadow: inset 0 2px 4px rgba(0,0,0,.6), 0 1px 0 rgba(255,255,255,.7); } .amp :focus-visible, .desk :focus-visible { outline-color: var(--ink); }
+.dials svg { width: 108px; height: 100px; }
+.valves { display: block; width: 100%; height: 84px; border-radius: 5px; background: #0d0a08; box-shadow: inset 0 4px 9px #000, 0 1px 0 rgba(255,255,255,.75); margin-bottom: 12px; } .valves .hot { opacity: calc(.32 + .68 * var(--level, 0)); } .amp.off .valves .hot { opacity: 0; }
+
+.live { border-radius: 9px; background: linear-gradient(rgba(255,255,255,.16), transparent 40%, rgba(0,0,0,.18)), radial-gradient(70% 160% at 28% 50%, rgba(120,240,170,calc(.12 + .4 * var(--level, 0))), transparent), var(--go); box-shadow: inset 0 0 0 5px #161918, inset 0 7px 12px rgba(0,0,0,.45), 0 1px 0 rgba(255,255,255,.2), 0 14px 22px rgba(0,0,0,.4); padding: 24px 30px; }
+.live.muted { background: linear-gradient(rgba(255,255,255,.14), transparent 40%, rgba(0,0,0,.18)), var(--dirt); }
+.live .big { border-radius: 6px; background: linear-gradient(#fff, #d3d6cf); box-shadow: inset 0 1px 0 #fff, 0 4px 0 #8d938e, 0 8px 10px rgba(0,0,0,.4); transition: transform .08s; }
+.sec { border-left: 1px solid rgba(0,0,0,.28); box-shadow: inset 1px 0 0 rgba(255,255,255,.6); } .sec:first-child { box-shadow: none; } .sec.off .faders { color: #474d4b; }
+.sw { border-radius: 5px; background: linear-gradient(#f2f3ee, #c6c9c2); color: var(--ink); border: 0; padding: 9px 12px 9px 10px; box-shadow: inset 0 1px 0 #fff, 0 2px 0 #7c827e, 0 3px 4px rgba(0,0,0,.35); } .sw[aria-checked=true] { background: linear-gradient(#1c1f1e, #353a38); box-shadow: inset 0 3px 5px rgba(0,0,0,.7), 0 1px 0 rgba(255,255,255,.5); }
+.sw::before { border: 0; background: radial-gradient(circle, #6d2a22, #35120e); } .sw[aria-checked=true]::before { background: radial-gradient(circle at 36% 28%, #fff 0 10%, transparent 30%), radial-gradient(circle, #ffb29b, #ff4630 50%, #b51f0e); }
+.sec .ctl { position: relative; } .ladder { position: absolute; right: 0; bottom: 14px; width: 9px; height: 188px; background: repeating-linear-gradient(0deg, transparent 0 8px, #1b1e1d 8px 11px), linear-gradient(0deg, #4fd07f 62%, #ffd04f 62% 84%, #ff4630 84%); box-shadow: 0 0 0 3px #1b1e1d; border-radius: 1px; } .ladder i { position: absolute; inset: 0; bottom: auto; background: rgba(17,20,19,.86); height: calc(100% - 100% * var(--v, 0)); }
+
+.tuner svg path { stroke: var(--onboard); } .tuner svg path:last-child { stroke: none; } .strings button { background: linear-gradient(#f2f3ee, #c6c9c2); color: var(--ink); border: 0; box-shadow: inset 0 1px 0 #fff, 0 4px 0 #7c827e, 0 6px 7px rgba(0,0,0,.4); border-radius: 6px; } .strings [aria-pressed=true] { background: linear-gradient(#ff6a50, #c5341c); color: #fff; transform: translateY(3px); box-shadow: inset 0 1px 0 rgba(255,255,255,.4), 0 1px 0 #6d1a0c; }
+.row { border-color: rgba(255,255,255,.16); }
+
+footer { background: linear-gradient(#2d3130, #1e2120); box-shadow: inset 0 1px 0 rgba(255,255,255,.16); grid-template-columns: 172px 172px 1fr 270px auto; gap: 24px; padding: 14px 26px; }
+.vu { position: relative; height: 92px; border-radius: 6px; overflow: hidden; background: radial-gradient(90% 120% at 50% 110%, #fff4cf, #f0dca4 60%, #cfb673); box-shadow: 0 0 0 4px #121414, 0 0 0 5px rgba(255,255,255,.16), inset 0 5px 9px rgba(0,0,0,.35); color: #2a2114; } .vu svg { display: block; width: 100%; height: 100%; } .vu .needle { transform-origin: 86px 104px; transform: rotate(calc(-46deg + 92deg * var(--v, 0))); } .vu::after { content: ""; position: absolute; inset: 0; background: linear-gradient(115deg, rgba(255,255,255,.4), transparent 34%); }
+.facts { grid-column: auto; display: grid; gap: 1px; align-content: center; line-height: 1.4; } .facts output { font-weight: 700; } .hotnow { color: #ff9a88; }
+input[type=range] { background: linear-gradient(#0c0e0e, #0c0e0e) center / 100% 7px no-repeat; } input::-webkit-slider-thumb { width: 18px; height: 30px; border-radius: 3px; background: linear-gradient(90deg, transparent 8px, #17191a 8px 10px, transparent 10px), linear-gradient(#fbfbf7, #b3b7b0); box-shadow: 0 3px 4px rgba(0,0,0,.5); } input::-moz-range-thumb { width: 18px; height: 30px; border-radius: 3px; background: linear-gradient(#fbfbf7, #b3b7b0); }
+.mute { border: 0; border-radius: 6px; padding: 16px 22px; background: linear-gradient(#f2f3ee, #c6c9c2); color: var(--ink); box-shadow: inset 0 1px 0 #fff, 0 4px 0 #7c827e, 0 6px 7px rgba(0,0,0,.4); } .mute[aria-pressed=true] { background: linear-gradient(#e2573b, #b43a1a); box-shadow: inset 0 1px 0 rgba(255,255,255,.4), 0 2px 0 #64200f; transform: translateY(2px); }
+/* a 0 to 10 control shows its number only while you touch it */
+.ctl.bare b { display: none; } .ctl.bare:is(:hover, :focus-visible, .held) span { display: none; } .ctl.bare:is(:hover, :focus-visible, .held) b { display: block; font-weight: 700; } .dials .ctl b { font-size: 18px; line-height: 1.1; }
+.knobs .ctl { height: 92px; } .add { font: 500 30px/1 Sofia; }
+.sec { flex: var(--n) 1 0; } .sec.off { flex: 0 0 auto; } .sec h2 button { font: inherit; display: flex; align-items: center; gap: 9px; padding: 4px 6px 4px 2px; margin: -4px 0 0 -2px; white-space: nowrap; } .sec h2 button:hover { background: rgba(0,0,0,.08); }
+.sec h2 button::before { content: ""; flex: none; width: 15px; height: 15px; border-radius: 50%; background: radial-gradient(circle at 36% 28%, #a38f8c 0 8%, transparent 22%), radial-gradient(circle, #521a14, #2a0d0a 70%); box-shadow: 0 0 0 2px #6d726f; } .sec h2 button[aria-checked=true]::before { background: radial-gradient(circle at 36% 28%, #fff 0 10%, transparent 30%), radial-gradient(circle, #ffb29b, #ff4630 45%, #b51f0e); }
+.desk { min-height: 330px; } .live { padding: 20px 30px; } .faders { margin-top: 20px; }
+@media (max-width: 1080px) { .amp { grid-template-columns: 1fr; } footer { grid-template-columns: 172px 172px 1fr; } }
+@media (max-width: 640px) { footer { grid-template-columns: 1fr 1fr; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* ---- footswitch: a round sprung metal button in a hex nut, with its own lamp ---- */
+.pedal { height: 352px; } .more { margin-top: -42px; }
+.foot { position: relative; display: block; flex: none; width: 100%; height: 86px; padding: 0; background: none; color: inherit; border-radius: 8px; touch-action: manipulation; }
+.foot svg { position: absolute; left: 50%; top: 0; width: 86px; height: 86px; margin-left: -43px; overflow: visible; }
+.foot .cap { transform-origin: 43px 43px; transition: transform .11s cubic-bezier(.2,.8,.3,1), filter .11s; } .foot .under { transition: opacity .11s; }
+.foot:hover .cap { filter: brightness(1.07); } .foot.down .cap { transform: translateY(2px) scale(.925); filter: brightness(.8); transition: none; } .foot.down .under { opacity: .25; transition: none; }
+.foot .lamp { position: absolute; left: 6px; top: 35px; width: 17px; height: 17px; border-radius: 50%; background: radial-gradient(circle at 34% 26%, rgba(255,255,255,.75) 0 9%, transparent 24%), radial-gradient(circle at 60% 78%, rgba(255,150,130,.35), transparent 40%), radial-gradient(circle, #5a1b14, #2a0d0a 72%); box-shadow: 0 0 0 2.5px #a9aeaa, 0 0 0 3.5px rgba(0,0,0,.55), 0 3px 4px 3px rgba(0,0,0,.35); }
+.foot[aria-checked=true] .lamp { background: radial-gradient(circle at 34% 26%, #fff 0 11%, transparent 30%), radial-gradient(circle, #ffc0a8, #ff4630 48%, #b51f0e); filter: brightness(calc(.5 + .7 * var(--l, 1))); }
+.foot[aria-checked=true]::before { content: ""; position: absolute; left: -12px; top: 17px; width: 53px; height: 53px; border-radius: 50%; background: radial-gradient(circle, rgba(255,84,54,.75), rgba(255,84,54,0) 68%); opacity: var(--l, 1); }
+.foot kbd { position: absolute; right: 5px; top: 35px; font: 700 18px/1 SofiaCond; color: inherit; }
+.amp .foot .lamp { left: 6px; } .amp .foot[aria-checked=true]::before { left: -12px; }
+
+/* ---- glass: only where gear has a window, a lens or a display, plus menus that float over the pedals ---- */
+.glass { position: relative; overflow: hidden; }
+.glass::after, .vu::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: linear-gradient(112deg, rgba(255,255,255,.3), rgba(255,255,255,.1) 30%, transparent 30.4% 38%, rgba(255,255,255,.08) 38.4% 45%, transparent 45.4%), linear-gradient(rgba(255,255,255,.2), transparent 26%); box-shadow: inset 0 1px 0 rgba(255,255,255,.55), inset 0 -1px 0 rgba(255,255,255,.2); }
+.window { border-radius: 6px; margin-bottom: 6px; box-shadow: 0 0 0 3px #1b1e1d, 0 4px 0 rgba(255,255,255,.6); } .window .valves { height: 76px; margin: 0; }
+.live::after { inset: 5px; border-radius: 5px; } .live > * { position: relative; z-index: 1; }
+.tuner { height: auto; min-height: 480px; padding: 30px 44px 30px 20px; border-radius: 10px; background: radial-gradient(80% 110% at 30% 60%, #26302c, #0f1312 75%); box-shadow: 0 0 0 5px #0b0d0c, 0 0 0 6px rgba(255,255,255,.18), 0 18px 26px rgba(0,0,0,.45); } .tuner > * { position: relative; z-index: 1; }
+.tuner.glass::after { background: linear-gradient(112deg, rgba(255,255,255,.13), rgba(255,255,255,.045) 30%, transparent 30.2% 36%, rgba(255,255,255,.035) 36.2% 42%, transparent 42.2%); }
+.top select, .amp select, .row select { background-image: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="12" height="8"><path d="M1 1l5 5 5-5" fill="none" stroke="%23f4f5f1" stroke-width="2"/></svg>'), linear-gradient(rgba(255,255,255,.17), rgba(255,255,255,.05) 48%, transparent 49%); background-position: right 13px center, 0 0; background-size: 12px 8px, 100% 100%; background-repeat: no-repeat; }
+.menu { color: #fff; background: linear-gradient(rgba(255,255,255,.16), rgba(255,255,255,.03) 40%), rgba(22,26,25,.74); -webkit-backdrop-filter: blur(14px) saturate(1.3); backdrop-filter: blur(14px) saturate(1.3); border: 1px solid rgba(255,255,255,.34); border-radius: 8px; box-shadow: inset 0 1px 0 rgba(255,255,255,.4), 0 16px 28px rgba(0,0,0,.5); } .menu button { color: inherit; border-radius: 5px; } .menu button:hover, .menu button:focus-visible { background: rgba(255,255,255,.18); }
+@supports not (backdrop-filter: blur(1px)) { .menu { background-color: #1c201f; } }
+@media (max-width: 1080px) { .tuner { padding: 24px; } }
+
+/* ---- amps: each type has its own cabinet, faceplate, knobs and valve window. Original designs, no brand's look ---- */
+:root { --vinyl: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="220" height="220"><filter id="v" x="0" y="0" width="100%" height="100%"><feTurbulence type="turbulence" baseFrequency=".16" numOctaves="3" seed="6" stitchTiles="stitch"/><feDiffuseLighting lighting-color="white" surfaceScale="1.5"><feDistantLight azimuth="270" elevation="58"/></feDiffuseLighting></filter><rect width="220" height="220" filter="url(%23v)"/></svg>'); }
+.amp { --cab: #8d928e; --edge: transparent; --plate: var(--brushed), linear-gradient(#e9eae6, #c3c6c0); --skirt: url(#skirt); --capf: url(#cap); --ptr: #fbfbf5; --ring: #0a0c0c; --name: var(--ink); --arrow: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="12" height="8"><path d="M1 1l5 5 5-5" fill="none" stroke="%2317191a" stroke-width="2"/></svg>');
+  grid-template-columns: 236px 1fr 158px; gap: 22px; padding: 16px 22px 18px; }
+.amp[data-look=own] { --plate: none; --rim: none; }
+.amp[data-look=uk] { --cab: #2f6148; --edge: #d8b56a; --plate: linear-gradient(rgba(255,255,255,.35), transparent 45%, rgba(90,60,10,.16)), #ecdfbd; --skirt: #221c17; --capf: url(#brass); --ptr: #221c17; --name: #fbf4df; --arrow: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="12" height="8"><path d="M1 1l5 5 5-5" fill="none" stroke="%23f4f5f1" stroke-width="2"/></svg>'); }
+.amp[data-look=us] { --cab: #d9c6a0; --edge: #6d4a34; --plate: linear-gradient(rgba(255,255,255,.12), transparent 40%, rgba(0,0,0,.25)), #4a2f24; --skirt: url(#ivory); --capf: url(#ivory); --ptr: #5a2417; --ring: #a08f68; --name: #33231a; --plate-ink: #f8edd4; }
+.amp[data-look=mod] { --cab: #1b1d1f; --edge: #83898c; --plate: var(--brushed), linear-gradient(#4b5054, #2b2f32); --skirt: url(#alu); --capf: url(#alu); --ptr: #c22d14; --ring: #3d4245; --name: #f4f5f1; --arrow: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="12" height="8"><path d="M1 1l5 5 5-5" fill="none" stroke="%23f4f5f1" stroke-width="2"/></svg>'); --plate-ink: #f4f5f1; }
+.amp:not([data-look=own]) { background: var(--vinyl) 0 0 / 130px, var(--cab); background-blend-mode: multiply; box-shadow: inset 0 0 0 5px var(--cab), inset 0 0 0 7px var(--edge), inset 0 1.5px 0 rgba(255,255,255,.4), inset 0 -4px 0 rgba(0,0,0,.35), 0 3px 3px rgba(0,0,0,.35), 0 18px 26px rgba(0,0,0,.45); }
+.amp[data-look=mod] { background: linear-gradient(rgba(255,255,255,.17), transparent 30%, rgba(0,0,0,.3)), var(--grain), var(--cab); background-blend-mode: normal; }
+.amp .dials { padding: 12px 14px 8px; border-radius: 5px; background: var(--plate); color: var(--plate-ink, var(--ink)); box-shadow: var(--rim, inset 0 1px 0 rgba(255,255,255,.5), inset 0 -2px 0 rgba(0,0,0,.3), 0 0 0 1.5px rgba(0,0,0,.55), 0 3px 6px rgba(0,0,0,.45)); }
+.amp .dials circle[r="35"] { fill: var(--skirt); } .amp .dials circle[r="26"] { fill: var(--capf); } .amp .dials circle[r="33"] { stroke: var(--ring); } .amp .dials .rot path { stroke: var(--ptr); }
+.amp[data-look=uk] .dials .rot path { stroke: #fbf4df; } .amp[data-look=uk] .dials .rot path.tip { stroke: #221c17; } .amp:not([data-look=uk]) .tip { display: none; }
+.amp .dials :focus-visible { outline-color: currentColor; } .amp select:focus-visible, .amp .foot:focus-visible { outline-color: var(--name); }
+.amp .files { margin: 0; gap: 14px; } .amp .files .model { font: 800 39px/1.05 SofiaX; color: var(--name); background: var(--arrow) no-repeat right 4px center / 15px 10px; border: 0; box-shadow: none; padding: 4px 26px 4px 2px; } .model option { font: 600 17px Sofia; }
+.amp .window { box-shadow: 0 0 0 3px #15181a, 0 0 0 4.5px var(--edge); } .window::before { content: ""; position: absolute; inset: 0; z-index: 1; }
+.amp[data-look=uk] .window::before { background: repeating-linear-gradient(90deg, transparent 0 13px, #6f5522 13px 14px, #e9cd86 14px 15.5px, #8f7032 15.5px 17px); }
+.amp[data-look=us] .window::before { background: repeating-linear-gradient(45deg, rgba(214,190,140,.5) 0 1.2px, transparent 1.2px 5px), repeating-linear-gradient(-45deg, rgba(214,190,140,.5) 0 1.2px, transparent 1.2px 5px); }
+.amp[data-look=mod] .window::before { background: repeating-linear-gradient(0deg, #2a2e30 0 6px, #565c60 6px 7px, transparent 7px 15px); }
+@media (max-width: 1080px) { .amp { grid-template-columns: 1fr; } .files, .amp > div:last-child { max-width: 260px; } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<linearGradient id="skirt" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#565c5b"/><stop offset=".5" stop-color="#232726"/><stop offset="1" stop-color="#0c0e0e"/></linearGradient>
+<linearGradient id="cap" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#5b6160"/><stop offset=".45" stop-color="#2c3130"/><stop offset="1" stop-color="#1a1d1d"/></linearGradient>
+<linearGradient id="fcap" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#6a706f"/><stop offset=".42" stop-color="#2e3332"/><stop offset=".58" stop-color="#1b1e1e"/><stop offset="1" stop-color="#3d4241"/></linearGradient>
+<linearGradient id="nut" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#e9ebe7"/><stop offset=".5" stop-color="#9a9f9b"/><stop offset="1" stop-color="#5a5f5c"/></linearGradient>
+<linearGradient id="rim" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fdfdfb"/><stop offset=".5" stop-color="#a4a9a5"/><stop offset="1" stop-color="#4c514e"/></linearGradient>
+<radialGradient id="dome" cx=".5" cy=".28" r=".8"><stop stop-color="#fff"/><stop offset=".3" stop-color="#d9dcd8"/><stop offset=".68" stop-color="#939995"/><stop offset="1" stop-color="#606662"/></radialGradient>
+<linearGradient id="brass" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fbe6ad"/><stop offset=".5" stop-color="#cda354"/><stop offset="1" stop-color="#7d5c22"/></linearGradient>
+<linearGradient id="ivory" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fffaea"/><stop offset=".55" stop-color="#e6d8b4"/><stop offset="1" stop-color="#b09f76"/></linearGradient>
+<linearGradient id="alu" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fbfcfc"/><stop offset=".5" stop-color="#b4babd"/><stop offset="1" stop-color="#6b7276"/></linearGradient>
+<radialGradient id="shade"><stop offset=".6" stop-color="#000" stop-opacity=".5"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
+<radialGradient id="heat"><stop stop-color="#ffb35a"/><stop offset=".35" stop-color="#ff7a26" stop-opacity=".75"/><stop offset="1" stop-color="#ff5a10" stop-opacity="0"/></radialGradient>
+</defs></svg>
+<div class="app">
+  <header class="top">
+    <div class="tabs" role="tablist" aria-label="Live channel"><button role="tab" data-ch="guitar">Guitar</button><button role="tab" data-ch="mic">Mic</button></div>
+    <select id="preset" aria-label="Preset"></select><button class="plain" id="save">Save</button><button class="plain" id="undo" title="Ctrl+Z">Undo</button>
+    <span class="grow"></span><button class="plain" id="tunerBtn" title="T">Tuner</button><button class="plain" id="setBtn">Settings</button>
+  </header>
+  <div class="notice dark" id="notice" role="status" hidden><span></span><button></button></div>
+  <main id="main"></main>
+  <footer>
+    <div class="vu" id="mIn" role="img" aria-label="Input level"></div><div class="vu" id="mOut" role="img" aria-label="Output level"></div>
+    <div class="facts"><span id="dev"></span><span id="lat"></span><span id="drop"></span></div><label class="vol">Volume <input type="range" id="vol" value="30" aria-label="Volume"><output id="volOut">30%</output></label><button class="mute" id="mute" title="M"></button>
+  </footer>
+</div>
+<div class="preview"><span>Mockup, no sound. Show me:</span><button data-st="ok">Normal</button><button data-st="first">First launch</button><button data-st="gone">Interface unplugged</button><button data-st="loud">Input too loud</button><button data-st="drops">Dropouts</button></div>
+<script>
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const el = h => { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content.firstChild; };
+// [label, value, unit, min, max]; controls without a unit read 0 to 10, like an amp
+const FX = {
+  gate: ['Gate', 'utility', 'Silences hum between notes', [['Threshold', 2.5], ['Release', 120, ' ms', 5, 500]]],
+  wah: ['Auto-wah', 'move', 'Opens up when you pick harder', [['Sensitivity', 6], ['Range', 5.5], ['Mix', 8.5]]],
+  drive: ['Overdrive', 'dirt', 'Warm grit that follows your picking', [['Drive', 4], ['Tone', 6], ['Level', 7]]],
+  fuzz: ['Fuzz', 'dirt', 'Thick, buzzy and loud', [['Fuzz', 6.5], ['Tone', 4.5], ['Level', 5.5]]],
+  chorus: ['Chorus', 'move', 'Shimmery and wide', [['Rate', .7, ' Hz', .1, 6], ['Depth', 4.5], ['Mix', 4]]],
+  phaser: ['Phaser', 'move', 'A slow, swirling sweep', [['Rate', .4, ' Hz', .1, 6], ['Depth', 6]]],
+  echo: ['Echo', 'space', 'Repeats that fade away', [['Time', 380, ' ms', 40, 1200], ['Repeats', 3.5], ['Mix', 3]]],
+  reverb: ['Reverb', 'space', 'The size of the room', [['Size', 4.5], ['Tone', 5], ['Mix', 2.5]]] };
+const AMPS = [['British crunch', 'uk'], ['American clean', 'us'], ['Modern high gain', 'mod'], ['Your capture', 'own']], CABS = ['4x12 closed back', '1x12 open back', 'Your cabinet'];
+const AMP = [['Gain', 5], ['Bass', 5], ['Mid', 6], ['Treble', 5.5], ['Level', 6]];
+const DESK = [['gain', 'Input', [['Gain', 24, ' dB', 0, 60]]], ['filter', 'Noise filter', [['Natural', 50, '%', 0, 100], ['Strict', 35, '%', 0, 100]]], ['low', 'Low cut', [['Below', 90, ' Hz', 20, 300]]], ['mgate', 'Gate', [['Opens at', -42, ' dB', -70, 0]]],
+  ['comp', 'Compressor', [['Threshold', -18, ' dB', -48, 0], ['Ratio', 3, ':1', 1, 12], ['Make-up', 4, ' dB', 0, 18]]], ['eq', 'EQ', [['Low', 1, ' dB', -12, 12], ['Mid', -2, ' dB', -12, 12], ['High', 3, ' dB', -12, 12]]], ['ess', 'De-esser', [['Amount', 3]]], ['room', 'Reverb', [['Send', 1]]]];
+const PRESETS = { Clean: ['gate chorus reverb', [1, 1], { amp: [2, 5, 5, 6.5, 7], chorus: [.5, 3, 2.5], reverb: [4, 6, 3] }], Crunch: ['gate drive reverb', [0, 0], { amp: [5, 5, 6, 5.5, 6], drive: [4, 6, 7], reverb: [4.5, 5, 2.5] }], Heavy: ['gate drive', [2, 0], { amp: [8.5, 6.5, 3.5, 6.5, 5], drive: [2, 6.5, 9], gate: [5.5, 60] }],
+  Space: ['gate chorus echo reverb', [1, 1], { amp: [2.5, 4.5, 5, 6, 6], chorus: [.3, 6, 5], echo: [620, 6, 5.5], reverb: [9, 4, 6.5] }], Funk: ['gate wah reverb', [1, 1], { amp: [3, 4, 6.5, 7, 6.5], wah: [7.5, 7, 9], reverb: [2, 6, 1.5] }] };
+let turn = 0; // a newer change cancels knobs that are still turning
+function sweep(to) { const me = ++turn; // like motorised knobs
+  const jobs = []; for (const id in to) { const cs = $$(id === 'amp' ? '.amp .ctl' : `[data-id=${id}] .ctl`); to[id].forEach((v, i) => cs[i] ? jobs.push([cs[i], vals[id][i], v]) : vals[id][i] = v); }
+  if (calm) return jobs.forEach(([c, , b]) => c.set(b)); let t0; const go = t => { if (me !== turn) return; t0 ??= t; const x = Math.min(1, (t - t0) / 420), e = 1 - (1 - x) ** 3; jobs.forEach(([c, a, b]) => c.set(a + (b - a) * e)); if (x < 1) requestAnimationFrame(go); }; requestAnimationFrame(go); }
+const st = { ch: 'guitar', view: '', preset: 'Crunch', state: 'ok', muted: false, hear: false, dev: 'MiniFuse 1', lat: 'Balanced', amp: true, model: 0, cab: 0, auto: true, string: 1,
+  before: ['gate', 'wah', 'drive'], after: ['chorus', 'echo', 'reverb'], on: new Set(['gate', 'drive', 'reverb', 'filter', 'low', 'comp', 'eq']) };
+const vals = {}; for (const k in FX) vals[k] = FX[k][3].map(p => p[1]); vals.amp = AMP.map(p => p[1]); DESK.forEach(d => vals[d[0]] = d[2].map(p => p[1]));
+
+function control(p, store, i, kind) {
+  const [name, , unit = '', lo = 0, hi = 10] = p, dec = hi - lo <= 11 ? 1 : 0, step = (hi - lo) / 100;
+  const pt = (f, r) => { const a = (-225 + 270 * f) * Math.PI / 180; return [50 + r * Math.cos(a), 50 + r * Math.sin(a)].map(n => n.toFixed(1)); };
+  const ticks = kind === 'dial' ? Array.from({ length: 11 }, (_, n) => { const [x, y] = pt(n / 10, 47); return `<text x="${x}" y="${+y + 5}" text-anchor="middle" font-size="14" font-family="SofiaCond" font-weight="600" fill="currentColor">${n}</text>`; }).join('')
+    : kind === 'knob' ? [0, .5, 1].map(f => { const [a, b] = pt(f, 42), [c, d] = pt(f, 50); return `<path d="M${a} ${b}L${c} ${d}" stroke="currentColor" stroke-width="4"/>`; }).join('')
+    : Array.from({ length: 11 }, (_, n) => `<path d="M${n % 5 ? 11 : 6} ${17 + n * 18}H${n % 5 ? 41 : 46}" stroke="currentColor" stroke-width="${n % 5 ? 1 : 2}" opacity="${n % 5 ? .45 : .8}"/>`).join('');
+  const body = kind === 'fader' ? `<svg viewBox="0 0 52 214">${ticks}<path d="M26 8V206" stroke="#111413" stroke-width="7" stroke-linecap="round"/><path d="M30 9V206" stroke="#fff" stroke-opacity=".7"/><g class="cap"><rect x="8" y="-9" width="37" height="33" rx="5" fill="#000" opacity=".3"/><rect x="8" y="-16" width="36" height="32" rx="3" fill="url(#fcap)"/><path d="M10 -8H42M10 8H42" stroke="#000" stroke-opacity=".5"/><path d="M8 0H44" stroke="#fbfbf5" stroke-width="3"/></g></svg>`
+    : `<svg viewBox="0 0 100 ${kind === 'dial' ? 92 : 100}">${ticks}<g transform="translate(50 50) scale(${kind === 'dial' ? .92 : 1})"><ellipse cy="9" rx="40" ry="38" fill="url(#shade)"/><circle r="35" fill="url(#skirt)"/><g class="rot"><circle r="33" fill="none" stroke="#0a0c0c" stroke-width="5" stroke-dasharray="3.2 3.7" opacity=".75"/></g><circle r="26" fill="url(#cap)"/><path d="M-18.5 -18A26 26 0 0 1 18.5 -18" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width="1.6"/><g class="rot"><path d="M0 -34V-9" stroke="#fbfbf5" stroke-width="5.5" stroke-linecap="round"/><path class="tip" d="M0 -25V-9" stroke-width="5.5" stroke-linecap="round"/></g></g></svg>`;
+  const c = el(`<div class="ctl ${unit ? '' : 'bare'}" role="slider" tabindex="0" aria-label="${name}" aria-valuemin="${lo}" aria-valuemax="${hi}">${kind === 'fader' ? '' : body}<span>${name}</span><b></b></div>`); if (kind === 'fader') c.append(el(`<div>${body}</div>`).firstChild);
+  const set = v => { v = Math.max(lo, Math.min(hi, v)); store[i] = v; const f = (v - lo) / (hi - lo);
+    if (kind === 'fader') $('.cap', c).setAttribute('transform', `translate(0 ${197 - f * 180})`); else $$('.rot', c).forEach(g => g.setAttribute('transform', `rotate(${-135 + 270 * f})`));
+    const t = (unit === ' dB' && v > 0 && lo < 0 ? '+' : '') + v.toFixed(dec) + unit; $('b', c).textContent = t; c.setAttribute('aria-valuenow', v.toFixed(dec)); c.setAttribute('aria-valuetext', t); };
+  let y0 = null, v0; c.onpointerdown = e => { mark(); c.classList.add('held'); c.setPointerCapture(e.pointerId); y0 = e.clientY; v0 = store[i]; }; c.onpointermove = e => { if (y0 !== null) set(v0 + (y0 - e.clientY) * step * .6); }; c.onpointerup = c.onpointercancel = () => { y0 = null; c.classList.remove('held'); }; c.ondblclick = () => { mark(); set(p[1]); };
+  c.addEventListener('wheel', e => { e.preventDefault(); mark(c); set(store[i] - Math.sign(e.deltaY) * step * 2); }, { passive: false });
+  c.onkeydown = e => { const d = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 10, PageDown: -10 }[e.key]; if (d) { e.preventDefault(); mark(c); set(store[i] + d * step); } };
+  c.set = set; set(store[i]); return c;
+}
+// undo: every change to the guitar or mic sound can be taken back
+const past = []; let last = null;
+const snap = () => JSON.stringify({ before: st.before, after: st.after, on: [...st.on], amp: st.amp, model: st.model, cab: st.cab, preset: st.preset, edited: st.edited, vals });
+function mark(ctl) { turn++; if (ctl && ctl === last) return; last = ctl || null; past.push(snap()); if (past.length > 100) past.shift(); st.edited = true; bar(); }
+function undo() { const o = past.pop(); if (!o) return; turn++; const b = JSON.parse(o); last = null; for (const k in b.vals) vals[k].splice(0, 9, ...b.vals[k]); Object.assign(st, { before: b.before, after: b.after, on: new Set(b.on), amp: b.amp, model: b.model, cab: b.cab, preset: b.preset, edited: b.edited }); $('#preset').value = st.preset; draw(); }
+const bar = () => { $('#undo').hidden = !past.length; $('#save').hidden = !st.edited || st.ch === 'mic'; };
+const toggle = id => { mark(); st.on.has(id) ? st.on.delete(id) : st.on.add(id); draw(); };
+const sw = (cls, on, name, fn, label) => { const b = el(`<button class="${cls}" role="switch" aria-checked="${on}" aria-label="${name}">${label ?? (on ? 'On' : 'Off')}</button>`); b.onclick = fn; return b; };
+const refocus = s => $(s)?.focus({ preventScroll: true });
+// a footswitch acts the moment it goes down, like the real one, and springs back when you let go
+let held = null; const let_go = () => { held = null; $$('.foot.down').forEach(b => b.classList.remove('down')); };
+const SWITCH = `<svg viewBox="0 0 86 86" aria-hidden="true"><ellipse cx="43" cy="50" rx="45" ry="42" fill="url(#shade)"/><polygon points="85.0,43.0 64.0,79.4 22.0,79.4 1.0,43.0 22.0,6.6 64.0,6.6" fill="url(#nut)" stroke="#3f4441" stroke-width="1" stroke-linejoin="round"/><circle cx="43" cy="43" r="33" fill="#2a2e2c"/><circle cx="43" cy="43" r="31.5" fill="none" stroke="url(#rim)" stroke-width="3"/><ellipse class="under" cx="43" cy="48" rx="29" ry="28" fill="#000" opacity=".6"/><g class="cap"><circle cx="43" cy="43" r="27" fill="url(#rim)"/><circle cx="43" cy="43" r="23.5" fill="url(#dome)"/><circle cx="43" cy="43" r="23.5" fill="none" stroke="#000" stroke-opacity=".22"/><path d="M27 35A19 19 0 0 1 59 35Q43 28 27 35Z" fill="#fff" opacity=".75"/></g></svg>`;
+function stomp(id, on, name, key) {
+  const b = el(`<button class="foot ${held === id ? 'down' : ''}" role="switch" aria-checked="${on}" aria-label="${name}"><i class="lamp"></i>${SWITCH}${key ? `<kbd title="Press ${key} to switch">${key}</kbd>` : ''}</button>`);
+  b.onpointerdown = e => { if (e.button) return; press(id); };
+  b.onclick = e => { if (e.detail === 0) { press(id); setTimeout(let_go, 110); } }; return b; // Enter, Space and screen readers
+}
+function press(id) { // changes the pedal in place, so the button under your finger is never replaced
+  mark(); const amp = id === 'amp', on = amp ? (st.amp = !st.amp) : !st.on.has(id); if (!amp) on ? st.on.add(id) : st.on.delete(id);
+  const box = $(amp ? '.amp' : `[data-id=${id}]`), b = $('.foot', box); box.classList.toggle('off', !on); b.setAttribute('aria-checked', on); held = id; b.classList.add('down'); }
+for (const t of ['pointerup', 'pointercancel', 'blur']) addEventListener(t, let_go);
+const move = (id, d) => { mark(); const g = st.before.includes(id) ? 'before' : 'after', i = st[g].indexOf(id), j = i + d, o = g === 'before' ? 'after' : 'before'; if (j < 0 && g === 'after' || j >= st[g].length && g === 'before') { st[g].splice(i, 1); g === 'after' ? st[o].push(id) : st[o].unshift(id); } else if (j >= 0 && j < st[g].length) { st[g].splice(i, 1); st[g].splice(j, 0, id); } draw(); refocus(`[data-id=${id}] .name`); };
+
+function pedal(id) {
+  const [name, cat, about, ps] = FX[id], on = st.on.has(id);
+  const p = el(`<article class="pedal ${cat} ${on ? '' : 'off'}" data-id="${id}" title="${about}"><div class="knobs"></div><button class="name" aria-label="${name}, drag to move">${name}</button><button class="more" aria-label="${name} options"><svg viewBox="0 0 16 4"><g fill="currentColor"><circle cx="2" cy="2" r="1.9"/><circle cx="8" cy="2" r="1.9"/><circle cx="14" cy="2" r="1.9"/></g></svg></button></article>`);
+  ps.forEach((x, i) => $('.knobs', p).append(control(x, vals[id], i, 'knob')));
+  const key = [...st.before, ...st.after].indexOf(id) + 1; p.append(stomp(id, on, name, key < 10 ? key : 0));
+  const m = $('.more', p); m.onclick = e => { e.stopPropagation(); menu(m, [['Move left', '', () => move(id, -1)], ['Move right', '', () => move(id, 1)], ['Remove', '', () => { mark(); for (const g of ['before', 'after']) st[g] = st[g].filter(x => x !== id); draw(); }]]); };
+  const n = $('.name', p); n.onkeydown = e => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (d) { e.preventDefault(); move(id, d); } };
+  n.onpointerdown = e => { const x0 = e.clientX; let moved = false; const mv = e => { if (!moved && Math.abs(e.clientX - x0) < 6) return; moved = true; p.classList.add('drag');
+      const over = $$('.pedal').find(o => { const r = o.getBoundingClientRect(); return o !== p && e.clientX > r.left && e.clientX < r.right && e.clientY > r.top - 40 && e.clientY < r.bottom + 40; });
+      if (over) { const r = over.getBoundingClientRect(); e.clientX > r.left + r.width / 2 ? over.after(p) : over.before(p); } };
+    const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); if (moved) { mark(); for (const g of ['before', 'after']) st[g] = $$(`#${g} .pedal`).map(o => o.dataset.id); setTimeout(draw); } }; addEventListener('pointermove', mv); addEventListener('pointerup', up); };
+  return p;
+}
+function rig() {
+  const r = el('<div class="rig"></div>');
+  for (const [g, title] of [['before', 'Before the amp'], ['after', 'After the amp']]) {
+    const s = el(`<section class="group"><h2>${title}</h2><div class="pedals" id="${g}"></div></section>`), row = $('.pedals', s); st[g].forEach(id => row.append(pedal(id)));
+    const a = el(`<button class="add" aria-label="Add a pedal ${title.toLowerCase()}">+</button>`); a.onclick = e => { e.stopPropagation(); const free = Object.keys(FX).filter(k => !st.before.includes(k) && !st.after.includes(k)); menu(a, free.length ? free.map(k => [FX[k][0], FX[k][2], () => { mark(); st[g].push(k); st.on.add(k); draw(); }]) : [['Every pedal is on the board', '', () => {}]]); }; row.append(a); r.append(s);
+  }
+  const o = a => a.map(x => `<option>${x}</option>`).join('');
+  const pick = (names, now, load) => names.map((n, i) => `<option value="${i}" ${i === now ? 'selected' : ''}>${i === names.length - 1 && i !== now ? load : n}</option>`).join('');
+  const a = el(`<section class="amp ${st.amp ? '' : 'off'}" data-look="${AMPS[st.model][1]}"><div class="files"><select class="model" aria-label="Amp">${pick(AMPS.map(a => a[0]), st.model, 'Load a capture file…')}</select><select class="cabsel" aria-label="Speaker cabinet">${pick(CABS, st.cab, 'Load a cabinet file…')}</select></div><div class="dials"></div><div><div class="window glass"><svg class="valves" viewBox="0 0 176 84" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g transform="translate(34 0)"><ellipse class="hot" cx="0" cy="48" rx="34" ry="42" fill="url(#heat)" opacity=".6"/><path d="M-14 84V26Q-14 10 0 7Q14 10 14 26V84" fill="#ffd9a8" fill-opacity=".07" stroke="#e8d9c4" stroke-opacity=".5"/><path d="M-7 78V34H7V78" fill="none" stroke="#5d5650" stroke-width="3"/><path class="hot" d="M-2.5 74V42L2.5 38V74" fill="none" stroke="#ffd08a" stroke-width="2.6"/><path d="M-9 20V60" stroke="#fff" stroke-opacity=".5" stroke-width="1.6"/></g><g transform="translate(88 0)"><ellipse class="hot" cx="0" cy="48" rx="34" ry="42" fill="url(#heat)" opacity=".6"/><path d="M-14 84V26Q-14 10 0 7Q14 10 14 26V84" fill="#ffd9a8" fill-opacity=".07" stroke="#e8d9c4" stroke-opacity=".5"/><path d="M-7 78V34H7V78" fill="none" stroke="#5d5650" stroke-width="3"/><path class="hot" d="M-2.5 74V42L2.5 38V74" fill="none" stroke="#ffd08a" stroke-width="2.6"/><path d="M-9 20V60" stroke="#fff" stroke-opacity=".5" stroke-width="1.6"/></g><g transform="translate(142 0)"><ellipse class="hot" cx="0" cy="48" rx="34" ry="42" fill="url(#heat)" opacity=".6"/><path d="M-14 84V26Q-14 10 0 7Q14 10 14 26V84" fill="#ffd9a8" fill-opacity=".07" stroke="#e8d9c4" stroke-opacity=".5"/><path d="M-7 78V34H7V78" fill="none" stroke="#5d5650" stroke-width="3"/><path class="hot" d="M-2.5 74V42L2.5 38V74" fill="none" stroke="#ffd08a" stroke-width="2.6"/><path d="M-9 20V60" stroke="#fff" stroke-opacity=".5" stroke-width="1.6"/></g></svg></div></div></section>`);
+  AMP.forEach((p, i) => $('.dials', a).append(control(p, vals.amp, i, 'dial'))); a.lastChild.append(stomp('amp', st.amp, 'Amp')); for (const [c, k] of [['.model', 'model'], ['.cabsel', 'cab']]) $(c, a).onchange = e => { mark(); st[k] = +e.target.value; draw(); refocus(c); }; r.append(a); return r;
+}
+function mic() {
+  const w = el(`<div><section class="live glass dark ${st.muted ? 'muted' : ''}"><div><h1>${st.muted ? 'You are muted' : 'Calls can hear you'}</h1></div><button class="big">${st.muted ? 'Unmute' : 'Mute'}</button></section><section class="desk"></section><div class="hear"></div></div>`);
+  $('.big', w).onclick = () => { st.muted = !st.muted; draw(); refocus('.big'); };
+  DESK.forEach(([id, name, ps]) => { const on = id === 'gain' || st.on.has(id), s = el(`<div class="sec ${on ? '' : 'off'}" style="--n:${ps.length + .35}"><h2>${id === 'gain' ? name : ''}</h2></div>`);
+    if (id !== 'gain') $('h2', s).append(sw('', on, name, () => { toggle(id); refocus(`[data-sec=${id}] button`); }, name)); s.dataset.sec = id; if (!on) { $('.desk', w).append(s); return; } const f = el('<div class="faders"></div>'); ps.forEach((p, i) => f.append(control(p, vals[id], i, 'fader'))); s.append(f); if (id === 'gain') $('.ctl', f).append(el('<div class="ladder" aria-hidden="true"><i></i></div>')); $('.desk', w).append(s); });
+  $('.hear', w).append(sw('sw', st.hear, 'Hear myself', () => { st.hear = !st.hear; draw(); }, 'Hear myself'), el(`<span>${st.hear ? 'Headphones only. Speakers will howl.' : ''}</span>`)); return w;
+}
+function tuner() {
+  const N = ['E', 'A', 'D', 'G', 'B', 'E'], c = [-14, -22, 0, 9, 0, -6][st.string], x = 300 + c * 10;
+  const t = el(`<section class="tuner glass"><div class="note">${N[st.string]}</div><div><h1 id="tell">${c ? (c < 0 ? `${-c} cents flat` : `${c} cents sharp`) : 'In tune'}</h1><svg viewBox="0 0 600 96" aria-hidden="true">${Array.from({ length: 21 }, (_, i) => `<path d="M${50 + i * 25} ${i % 5 ? 52 : 34}V80" stroke="#17191a" stroke-width="${i === 10 ? 7 : 2}"/>`).join('')}<path d="M${x} 28l-13-24h26z" fill="${c ? '#bf411d' : '#1f6a48'}"/></svg><div class="strings">${N.map((n, i) => `<button aria-pressed="${i === st.string}" aria-label="String ${6 - i}, ${n}">${n}</button>`).join('')}</div></div></section>`);
+  $$('.strings button', t).forEach((b, i) => b.onclick = () => { st.string = i; draw(); }); return t;
+}
+function settings() {
+  const o = (a, v) => a.map(x => `<option ${x === v ? 'selected' : ''}>${x}</option>`).join('');
+  const s = el(`<section class="settings"><h1>Settings</h1><div class="row"><label for="sd">Audio interface</label><select id="sd">${o(['MiniFuse 1', 'Scarlett 2i2', 'UMC22', 'Built-in audio'], st.dev)}</select></div><div class="row"><label for="si">Input</label><select id="si">${o(['Input 1', 'Input 2'])}</select></div><div class="row"><label for="sl">Response</label><select id="sl">${o(['Fastest', 'Balanced', 'Safest'], st.lat)}</select></div><div class="row"><label for="sr">Sample rate</label><select id="sr">${o(['44.1 kHz', '48 kHz', '96 kHz'], '48 kHz')}</select></div><div class="row"><label for="sm">Foot controller</label><select id="sm">${o(['None connected', 'Any MIDI controller'])}</select></div><div class="row"><span>Microphone name in call apps</span><span>Guitar and Mic</span></div><div class="row"><span>Start with the computer</span></div></section>`);
+  s.lastChild.append(sw('sw', st.auto, 'Start with the computer', () => { st.auto = !st.auto; draw(); })); $('#sd', s).onchange = e => { st.dev = e.target.value; if (st.state === 'gone') st.state = 'ok'; draw(); }; $('#sl', s).onchange = e => { st.lat = e.target.value; draw(); }; return s;
+}
+function draw() {
+  $$('[data-ch]').forEach(b => b.setAttribute('aria-selected', b.dataset.ch === st.ch)); $$('[data-st]').forEach(b => b.setAttribute('aria-pressed', b.dataset.st === st.state));
+  $('#tunerBtn').hidden = $('#preset').hidden = st.ch === 'mic'; $('#tunerBtn').setAttribute('aria-pressed', st.view === 'tuner'); $('#setBtn').setAttribute('aria-pressed', st.view === 'settings');
+  $('#main').replaceChildren(st.view === 'tuner' ? tuner() : st.view === 'settings' ? settings() : st.ch === 'mic' ? mic() : rig());
+  const amp = $('.amp'); if (amp) { const x0 = amp.getBoundingClientRect().left, mid = e => { const b = e.getBoundingClientRect(); return b.left + b.width / 2 - x0 - 2.5 + 'px'; };
+    amp.style.setProperty('--in', mid($('#before .pedal:last-of-type') || $('#before'))); amp.style.setProperty('--out', mid($('#after .pedal') || $('#after'))); }
+  bar(); const mu = $('#mute'); mu.setAttribute('aria-pressed', st.muted); mu.textContent = st.muted ? 'Unmute' : 'Mute'; mu.hidden = st.ch === 'mic'; const gone = st.state === 'gone';
+  $('#dev').textContent = gone ? 'No audio interface' : st.dev; $('#lat').textContent = ''; $('#drop').textContent = gone ? '' : st.state === 'drops' ? '14 dropouts in the last minute' : ''; $('#drop').classList.toggle('hotnow', st.state === 'loud' || st.state === 'drops');
+  const N = { first: ['Muted to protect your ears. Turn the volume down before you unmute.', 'Unmute', () => { st.muted = false; st.state = 'ok'; draw(); }], gone: ['MiniFuse 1 is unplugged.', 'Choose interface', () => { st.view = 'settings'; draw(); }], loud: ['Input too loud. Turn down the gain on your MiniFuse 1.'], drops: ['Hearing crackles? A slower response stops them.', 'Use Safest', () => { st.lat = 'Safest'; st.state = 'ok'; draw(); }] }[st.state];
+  $('#notice').hidden = !N; if (N) { $('#notice span').textContent = N[0]; $('#notice button').hidden = !N[1]; $('#notice button').textContent = N[1] || ''; $('#notice button').onclick = N[2]; }
+}
+const closeMenu = () => $('.menu')?.remove();
+function menu(by, items) { closeMenu(); const r = by.getBoundingClientRect(), m = el('<div class="menu"></div>'); items.forEach(([n, s, f]) => { const b = el(`<button>${n}${s ? `<small>${s}</small>` : ''}</button>`); b.onclick = () => { closeMenu(); f(); }; m.append(b); }); document.body.append(m); m.style.left = scrollX + Math.max(8, Math.min(r.left, innerWidth - m.offsetWidth - 12)) + 'px'; m.style.top = scrollY + Math.min(r.bottom + 6, innerHeight - m.offsetHeight - 8) + 'px'; $('button', m).focus(); }
+addEventListener('click', e => { if (!e.target.closest('.menu')) closeMenu(); }); addEventListener('resize', draw); $('#undo').onclick = undo; $('#save').onclick = () => { st.edited = false; bar(); };
+addEventListener('keydown', e => { if (e.target.closest('select, .menu')) return; const k = e.key.toLowerCase(); if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); undo(); } if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (k === 'm') $(st.ch === 'mic' ? '.big' : '#mute')?.click(); if (k === 't' && st.ch === 'guitar') $('#tunerBtn').click(); const id = st.ch === 'guitar' && !st.view && [...st.before, ...st.after][+k - 1]; if (id && !e.repeat) press(id); }); addEventListener('keyup', e => { if (e.key > '0' && e.key <= '9') let_go(); }); document.fonts.ready.then(draw); addEventListener('keydown', e => { if (e.key === 'Escape') { if ($('.menu')) closeMenu(); else if (st.view) { st.view = ''; draw(); } } });
+Object.keys(PRESETS).forEach(n => $('#preset').append(new Option(n, n))); $('#preset').value = st.preset; $('#preset').onchange = e => { mark(); st.edited = false; st.preset = e.target.value; const keep = [...st.on].filter(k => !FX[k]); st.on = new Set([...keep, ...PRESETS[st.preset][0].split(' ')]); [st.model, st.cab] = PRESETS[st.preset][1]; draw(); sweep(PRESETS[st.preset][2]); };
+$$('[data-ch]').forEach(b => b.onclick = () => { st.ch = b.dataset.ch; st.view = ''; draw(); }); $$('[data-st]').forEach(b => b.onclick = () => { st.state = b.dataset.st; st.muted = st.state === 'first'; draw(); });
+$('#mute').onclick = () => { st.muted = !st.muted; if (st.state === 'first') st.state = 'ok'; draw(); }; for (const [b, v] of [['#tunerBtn', 'tuner'], ['#setBtn', 'settings']]) $(b).onclick = () => { st.view = st.view === v ? '' : v; draw(); };
+$('#vol').oninput = e => $('#volOut').textContent = e.target.value + '%';
+for (const [id, name] of [['#mIn', 'In'], ['#mOut', 'Out']]) { const at = (f, r) => { const a = (-136 + 92 * f) * Math.PI / 180; return `${(86 + r * Math.cos(a)).toFixed(1)} ${(104 + r * Math.sin(a)).toFixed(1)}`; };
+  $(id).innerHTML = `<svg viewBox="0 0 172 92"><path d="M${at(0, 74)}A74 74 0 0 1 ${at(.8, 74)}" fill="none" stroke="#2a2114" stroke-width="2"/><path d="M${at(.8, 74)}A74 74 0 0 1 ${at(1, 74)}" fill="none" stroke="#c22d14" stroke-width="6"/>${[[0, '40'], [.2, '30'], [.4, '20'], [.6, '10'], [.8, '3'], [1, '0']].map(([f, t]) => { const [x, y] = at(f, 88).split(' '); return `<path d="M${at(f, 70)}L${at(f, 80)}" stroke="#2a2114" stroke-width="2"/><text x="${x}" y="${+y + 4}" text-anchor="middle" font-family="SofiaCond" font-weight="700" font-size="12" fill="${f > .7 ? '#a82410' : '#2a2114'}">${t}</text>`; }).join('')}<text x="10" y="84" font-family="SofiaCond" font-weight="700" font-size="17" fill="#2a2114">${name}</text><g class="needle"><path d="M89 104V30" stroke="#000" stroke-opacity=".22" stroke-width="2.5"/><path d="M86 104V24" stroke="#1a120a" stroke-width="2"/></g><circle cx="86" cy="100" r="15" fill="#1a1613"/></svg>`; }
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, needle = { mIn: 0, mOut: 0 }, clock = {}; let env = .5, next = 0, shown = 0, was = 0; // fake signal
+function tick(now) { const g = st.ch === 'guitar'; if (now > next) { env = .5 + Math.random() * .35; next = now + (g ? 420 + Math.random() * 700 : 130 + Math.random() * 300); } env *= g ? .984 : .94;
+  const v = st.state === 'gone' ? 0 : st.state === 'loud' ? Math.min(1, env * 1.4 + .25) : env, out = st.muted || st.view === 'tuner' ? 0 : v * (.45 + $('#vol').value / 180);
+  const dt = Math.min(.05, (now - was) / 1000); was = now;
+  for (const [id, x] of [['mIn', v], ['mOut', out]]) { needle[id] += (Math.min(1, x) - needle[id]) * (1 - Math.exp(-dt / (x > needle[id] ? .07 : .22))); $('#' + id).style.setProperty('--v', needle[id].toFixed(3)); } // needles have weight
+  $('.valves')?.style.setProperty('--level', needle.mIn.toFixed(2)); $('.live')?.style.setProperty('--level', needle.mIn.toFixed(2)); $('.ladder')?.style.setProperty('--v', Math.min(1, v).toFixed(2));
+  if (!calm) for (const p of $$('.pedal')) { const id = p.dataset.id, k = vals[id], beat = hz => { clock[id] = (clock[id] || 0) + dt * Math.min(3, hz); return clock[id] % 1; }; // lamps show what the pedal is doing, never faster than 3 flashes a second
+    const l = id === 'echo' ? (beat(1000 / k[0]) < .22 ? 1 : .15) : id === 'chorus' || id === 'phaser' ? .55 + .45 * Math.sin(beat(k[0]) * 2 * Math.PI) : id === 'gate' ? (v > .12 ? 1 : .15) : .35 + .65 * Math.min(1, needle.mIn * 1.4); $('.foot', p).style.setProperty('--l', l.toFixed(2)); }
+  requestAnimationFrame(tick); }
+const q = new URLSearchParams(location.search); if (q.get('ch')) st.ch = q.get('ch'); if (q.get('view')) st.view = q.get('view'); if (q.get('st')) { st.state = q.get('st'); st.muted = st.state === 'first'; } draw(); requestAnimationFrame(tick);
+</script>
+</body>
+</html>

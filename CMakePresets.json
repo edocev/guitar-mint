@@ -1,0 +1,30 @@
+{
+  "version": 6,
+  "cmakeMinimumRequired": { "major": 3, "minor": 25, "patch": 0 },
+  "configurePresets": [
+    { "name": "base", "hidden": true, "binaryDir": "${sourceDir}/build/${presetName}",
+      "cacheVariables": { "CMAKE_CXX_COMPILER": "g++-13", "CMAKE_C_COMPILER": "gcc-13" } },
+    { "name": "debug", "inherits": "base", "displayName": "Debug: app and tests",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" } },
+    { "name": "release", "inherits": "base", "displayName": "Release: app and tests",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "RelWithDebInfo" } },
+    { "name": "asan", "inherits": "base", "displayName": "AddressSanitizer + UBSan: dsp and engine tests",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug", "RIG_BUILD_APP": "OFF", "RIG_SANITIZE": "address,undefined" } },
+    { "name": "rtsan", "inherits": "base", "displayName": "RealtimeSanitizer (needs Clang 20+)",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug", "RIG_BUILD_APP": "OFF", "RIG_SANITIZE": "realtime",
+        "CMAKE_CXX_COMPILER": "clang++", "CMAKE_C_COMPILER": "clang" } }
+  ],
+  "buildPresets": [
+    { "name": "debug", "configurePreset": "debug", "jobs": 6 },
+    { "name": "release", "configurePreset": "release", "jobs": 6 },
+    { "name": "asan", "configurePreset": "asan", "jobs": 6 },
+    { "name": "rtsan", "configurePreset": "rtsan", "jobs": 6 }
+  ],
+  "testPresets": [
+    { "name": "base", "hidden": true, "output": { "outputOnFailure": true }, "execution": { "noTestsAction": "error", "jobs": 4 } },
+    { "name": "debug", "inherits": "base", "configurePreset": "debug" },
+    { "name": "release", "inherits": "base", "configurePreset": "release" },
+    { "name": "asan", "inherits": "base", "configurePreset": "asan" },
+    { "name": "rtsan", "inherits": "base", "configurePreset": "rtsan" }
+  ]
+}

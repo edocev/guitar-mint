@@ -1,0 +1,166 @@
+#include "ui/Screens.h"
+
+#include <array>
+#include <cmath>
+
+namespace rig::ui
+{
+namespace
+{
+constexpr std::array<const char*, 6> strings{"E", "A", "D", "G", "B", "E"};
+const juce::Rectangle<int> displayArea(26, 6, 1212, 480);
+constexpr int scaleLeft = 480;
+constexpr int scaleWidth = 680;
+} // namespace
+
+TunerScreen::TunerScreen()
+{
+    for (std::size_t i = 0; i < strings.size(); ++i)
+    {
+        auto key = std::make_unique<Key>(strings[i], Key::Style::raised, 24.0f);
+        key->setToggleable(true);
+        key->setTitle("String " + juce::String(6 - static_cast<int>(i)) + ", " + strings[i]);
+        key->onClick = [this, i] { setString(static_cast<int>(i)); };
+        addAndMakeVisible(*key);
+        keys_.push_back(std::move(key));
+    }
+    setString(1);
+}
+
+void TunerScreen::setString(int index)
+{
+    string_ = juce::jlimit(0, static_cast<int>(strings.size()) - 1, index);
+    for (std::size_t i = 0; i < keys_.size(); ++i)
+    {
+        keys_[i]->setToggleState(static_cast<int>(i) == string_, juce::dontSendNotification);
+    }
+    repaint();
+}
+
+void TunerScreen::setCents(std::optional<float> cents)
+{
+    if (cents != cents_)
+    {
+        cents_ = cents;
+        repaint();
+    }
+}
+
+juce::String TunerScreen::verdict() const
+{
+    if (!cents_)
+    {
+        return "Play a string";
+    }
+    const int cents = juce::roundToInt(*cents_);
+    if (std::abs(cents) <= 2)
+    {
+        return "In tune";
+    }
+    return juce::String(std::abs(cents)) + (std::abs(cents) == 1 ? " cent" : " cents") +
+           (cents < 0 ? " flat" : " sharp");
+}
+
+void TunerScreen::resized()
+{
+    for (std::size_t i = 0; i < keys_.size(); ++i)
+    {
+        keys_[i]->setBounds(scaleLeft + static_cast<int>(i) * 72, displayArea.getY() + 336, 68, 64);
+    }
+}
+
+void TunerScreen::paint(juce::Graphics& g)
+{
+    display_.draw(g, displayArea.expanded(24), 0,
+                  [](juce::Graphics& p)
+                  {
+                      const juce::Rectangle<float> area = displayArea.withZeroOrigin().translated(24, 24).toFloat();
+                      shadow(p, rounded(area.expanded(5.0f), 14.0f), 0.45f, 20, 14);
+                      p.setColour(light(0.18f));
+                      p.fillRoundedRectangle(area.expanded(6.0f), 15.0f);
+                      p.setColour(juce::Colour(0xff0b0d0c));
+                      p.fillRoundedRectangle(area.expanded(5.0f), 14.0f);
+                      p.setGradientFill(radial(
+                          {area.getX() + area.getWidth() * 0.3f, area.getY() + area.getHeight() * 0.6f},
+                          area.getWidth() * 0.6f, {{0.0, juce::Colour(0xff26302c)}, {1.0, juce::Colour(0xff0f1312)}}));
+                      p.fillRoundedRectangle(area, 10.0f);
+                  });
+    glass_.draw(g, displayArea, 0,
+                [](juce::Graphics& p) { glass(p, displayArea.withZeroOrigin().toFloat(), 10.0f, 0.4f); });
+
+    g.setColour(colour::onBoard);
+    g.setFont(font(Face::extraCondensed, 800, 420));
+    g.drawText(strings[static_cast<std::size_t>(string_)], displayArea.getX() + 20, displayArea.getY(), 380,
+               displayArea.getHeight(), juce::Justification::centred, false);
+    g.setFont(font(Face::extraCondensed, 800, 60));
+    g.drawText(verdict(), scaleLeft, displayArea.getY() + 90, scaleWidth, 70, juce::Justification::centredLeft, false);
+
+    const auto at = [](float cents)
+    { return static_cast<float>(scaleLeft) + 20.0f + (cents + 25.0f) / 50.0f * static_cast<float>(scaleWidth - 40); };
+    const auto base = static_cast<float>(displayArea.getY() + 290);
+    for (int i = 0; i <= 20; ++i)
+    {
+        g.fillRect(juce::Rectangle<float>(i == 10 ? 8.0f : 2.0f, i % 5 == 0 ? 56.0f : 34.0f)
+                       .withCentre({at(static_cast<float>(i) * 2.5f - 25.0f), 0.0f})
+                       .withBottomY(base));
+    }
+    if (cents_)
+    {
+        const bool good = std::abs(juce::roundToInt(*cents_)) <= 2;
+        const float x = at(juce::jlimit(-25.0f, 25.0f, *cents_));
+        juce::Path marker;
+        marker.addTriangle(x - 15.0f, base - 90.0f, x + 15.0f, base - 90.0f, x, base - 63.0f);
+        g.setColour(good ? juce::Colour(0xff4fd07f) : juce::Colour(0xffff6a50));
+        g.fillPath(marker);
+    }
+}
+
+SettingsScreen::SettingsScreen()
+{
+    const auto row = [this](const char* label, std::initializer_list<const char*> choices)
+    {
+        auto choice = std::make_unique<DropDown>(label, DropDown::Style::display, 16.0f);
+        for (const char* name : choices)
+        {
+            choice->addItem(name, choice->getNumItems() + 1);
+        }
+        choice->setSelectedId(1, juce::dontSendNotification);
+        choice->setEnabled(false); // enabled one by one as the engine arrives
+        addAndMakeVisible(*choice);
+        rows_.push_back({label, std::move(choice)});
+    };
+    row("Audio interface", {"Not connected"});
+    row("Input", {"Input 1"});
+    row("Response", {"Balanced"});
+    row("Sample rate", {"48 kHz"});
+    row("Foot controller", {"None connected"});
+    row("Start with the computer", {"Off"});
+}
+
+void SettingsScreen::resized()
+{
+    for (std::size_t i = 0; i < rows_.size(); ++i)
+    {
+        rows_[i].choice->setBounds(26 + 420, 92 + static_cast<int>(i) * 66 + 11, 340, 44);
+    }
+}
+
+void SettingsScreen::paint(juce::Graphics& g)
+{
+    g.setColour(colour::onBoard);
+    g.setFont(font(Face::extraCondensed, 800, 60));
+    g.drawText("Settings", 26, 0, 500, 72, juce::Justification::centredLeft, false);
+    g.setFont(font(Face::normal, 700, 16));
+    for (std::size_t i = 0; i < rows_.size(); ++i)
+    {
+        const int y = 92 + static_cast<int>(i) * 66;
+        g.setColour(light(0.16f));
+        g.fillRect(26, y, 760, 2);
+        g.setColour(colour::onBoard);
+        g.drawText(rows_[i].label, 26, y, 400, 66, juce::Justification::centredLeft, false);
+    }
+    g.setFont(font(Face::normal, 500, 16));
+    g.drawText("These start working once sound is connected.", 26, 92 + 66 * 6 + 8, 760, 30,
+               juce::Justification::centredLeft, false);
+}
+} // namespace rig::ui

@@ -1,0 +1,2 @@
+#!/bin/sh
+python3 scripts/check_private.py && python3 scripts/check_layers.py && scripts/format.sh --check

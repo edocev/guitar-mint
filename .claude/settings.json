@@ -1,0 +1,22 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(cmake --preset *)",
+      "Bash(cmake --build *)",
+      "Bash(ctest *)",
+      "Bash(scripts/format.sh*)",
+      "Bash(scripts/lint.sh)",
+      "Bash(python3 scripts/check_layers.py)",
+      "Bash(python3 scripts/check_private.py)"
+    ],
+    "ask": ["Bash(git push *)", "Bash(gh *)", "Bash(sudo *)"]
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [{ "type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/format.sh" }]
+      }
+    ]
+  }
+}
