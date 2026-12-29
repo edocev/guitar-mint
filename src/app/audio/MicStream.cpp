@@ -43,6 +43,7 @@ bool MicStream::start(const ServerDevice& source, unsigned input, bool hear, eng
     hear_ = hear;
     processor_ = &processor;
     filled_ = 0;
+    recording_.store(false);
     processor.setStopping(false);
     processor.prepare(rate, block);
 
@@ -126,7 +127,10 @@ bool MicStream::connect()
                                       automatic, automatic};
         if (play_ != nullptr)
         {
-            pa_stream_connect_playback(play_, nullptr, &playSize, PA_STREAM_ADJUST_LATENCY, nullptr, nullptr);
+            pa_stream_connect_playback(play_, nullptr, &playSize,
+                                       // never moves from headphones to the speakers, where it would howl
+                                       static_cast<pa_stream_flags_t>(PA_STREAM_DONT_MOVE | PA_STREAM_ADJUST_LATENCY),
+                                       nullptr, nullptr);
         }
     }
     return true;
@@ -166,6 +170,7 @@ void MicStream::arrived(pa_stream* stream, std::size_t /*bytes*/, void* self)
         }
         if (data != nullptr) // null is a gap in the recording
         {
+            me.recording_.store(true, std::memory_order_release);
             me.take({static_cast<const float*>(data), bytes / sizeof(float)});
         }
         pa_stream_drop(stream);
@@ -190,6 +195,15 @@ void MicStream::finishBlock()
 {
     processor_->process(in_, left_, right_);
     virtualMic_.write(left_);
+    // Only for one's own ears. Glides over one block, and can only turn the limited sound down.
+    const float gain = std::clamp(hearGain_.load(std::memory_order_relaxed), 0.0f, 1.0f);
+    const float step = (gain - heardGain_) / static_cast<float>(block);
+    for (float& sample : left_)
+    {
+        heardGain_ += step;
+        sample *= heardGain_;
+    }
+    heardGain_ = gain;
     if (play_ != nullptr && pa_stream_get_state(play_) == PA_STREAM_READY &&
         pa_stream_writable_size(play_) != static_cast<std::size_t>(-1) &&
         pa_stream_writable_size(play_) >= sizeof(left_)) // skipping a block keeps the delay short

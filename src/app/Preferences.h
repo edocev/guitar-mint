@@ -14,7 +14,10 @@ struct Preferences
     unsigned period = 128;
     unsigned rate = 48000;
     float volume = 30.0f;
-    bool startedBefore = false; // the first start is muted
+    std::string capture{}; // the player's own amp and cabinet files
+    std::string cabinet{};
+    bool startedBefore = false;
+    bool mic = false; // the channel used last // the first start is muted
 
     [[nodiscard]] static Preferences load(const juce::File& file); // anything missing or odd becomes the default
     [[nodiscard]] bool save(const juce::File& file) const;

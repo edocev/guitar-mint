@@ -1,5 +1,6 @@
 #pragma once
 
+#include "app/Autostart.h"
 #include "app/RigModel.h"
 #include "app/Sound.h"
 #include "ui/MicDesk.h"
@@ -40,6 +41,7 @@ public:
     void showChannel(engine::Channel channel);
     void showScreen(Screen screen);
     void setMuted(bool muted);
+    std::function<void()> onChannel; // after a switch, for the panel icon
     void tick(float seconds);
 
     [[nodiscard]] engine::Channel channel() const noexcept { return channel_; }
@@ -76,6 +78,8 @@ private:
     void releaseHeldKey();
     void applyMute();
     void choose(Setting setting, int index);
+    void openFile(bool capture);
+    [[nodiscard]] juce::String fileProblem() const;
     void showStatus(const app::audio::Status& status);
     void setNotice(const juce::String& notice);
 
@@ -87,7 +91,9 @@ private:
     int heldKey_ = 0;
     app::EffectId heldPedal_ = app::EffectId::gate;
     double lastTick_ = 0.0;
-    float untilStatus_ = 0.0f, tooLoud_ = 0.0f;
+    float untilStatus_ = 0.0f, untilPitch_ = 0.0f, tooLoud_ = 0.0f;
+    std::unique_ptr<juce::FileChooser> chooser_;
+    app::Autostart autostart_;
     juce::String notice_;
     std::vector<std::string> cardNames_;
     DemoSignal signal_;

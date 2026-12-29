@@ -28,6 +28,8 @@ public:
 
     [[nodiscard]] bool start(const ServerDevice& source, unsigned input, bool hear, engine::Processor& processor);
     void stop();
+    void setHearGain(float gain) noexcept { hearGain_.store(gain, std::memory_order_relaxed); }
+    [[nodiscard]] bool recording() const noexcept { return recording_.load(std::memory_order_acquire); }
     [[nodiscard]] bool running() const noexcept { return running_.load(std::memory_order_acquire); }
 
 private:
@@ -48,7 +50,10 @@ private:
     ServerDevice source_;
     unsigned input_ = 0;
     bool hear_ = false;
+    std::atomic<float> hearGain_{0.0f};
+    float heardGain_ = 0.0f;
     std::atomic<bool> running_{false};
+    std::atomic<bool> recording_{false}; // sound has arrived
     std::array<float, block> in_{}, left_{}, right_{};
     std::size_t filled_ = 0;
 };

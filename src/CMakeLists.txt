@@ -8,7 +8,7 @@ add_library(rig_engine STATIC engine/ActiveChannel.cpp engine/GuitarEngine.cpp e
 target_link_libraries(rig_engine PUBLIC rig_dsp PRIVATE rig_warnings)
 
 # Settings, presets and undo. Free of JUCE, so it is tested with sanitizers too.
-add_library(rig_model STATIC app/Catalogue.cpp app/RigModel.cpp)
+add_library(rig_model STATIC app/Catalogue.cpp app/RigModel.cpp app/SingleInstance.cpp)
 target_include_directories(rig_model PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(rig_model PRIVATE rig_warnings)
 
@@ -33,14 +33,16 @@ endif()
 
 # JUCE compiled once, apart from our warning flags. Other targets use its headers through this library.
 add_library(rig_juce STATIC)
-target_link_libraries(rig_juce PRIVATE juce::juce_audio_devices juce::juce_gui_basics
+target_link_libraries(rig_juce PRIVATE juce::juce_audio_devices juce::juce_audio_formats juce::juce_gui_basics
+  juce::juce_gui_extra
   PUBLIC juce::juce_recommended_config_flags)
 target_compile_definitions(rig_juce
   PUBLIC JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_JACK=0
   INTERFACE $<TARGET_PROPERTY:rig_juce,COMPILE_DEFINITIONS>)
 target_include_directories(rig_juce SYSTEM INTERFACE $<TARGET_PROPERTY:rig_juce,INCLUDE_DIRECTORIES>)
 
-add_library(rig_app STATIC app/AppInfo.cpp app/Preferences.cpp app/Sound.cpp)
+add_library(rig_app STATIC app/AppInfo.cpp app/Autostart.cpp app/Preferences.cpp app/Sound.cpp app/SoundsFile.cpp
+  app/files/CabinetFile.cpp)
 target_link_libraries(rig_app PUBLIC rig_audio rig_model rig_juce PRIVATE rig_warnings)
 target_compile_definitions(rig_app PRIVATE RIG_VERSION="${PROJECT_VERSION}" RIG_PRODUCT_NAME="${RIG_PRODUCT_NAME}")
 

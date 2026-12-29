@@ -155,14 +155,47 @@ void PedalView::resized()
 
 // ---- Amp ------------------------------------------------------------------------------------------------------------
 
+namespace
+{
+constexpr int openFile = 100; // the menu entry below the list
+}
+
 AmpPanel::AmpPanel(app::RigModel& model)
     : model_(model), amp_("Amp", DropDown::Style::title, 39.0f),
       cabinet_("Speaker cabinet", DropDown::Style::display, 16.0f), switch_("Amp")
 {
     setTitle("Amp");
     setFocusContainerType(FocusContainerType::focusContainer);
-    amp_.onChange = [this] { model_.selectAmp(static_cast<std::size_t>(amp_.getSelectedId() - 1)); };
-    cabinet_.onChange = [this] { model_.selectCabinet(static_cast<std::size_t>(cabinet_.getSelectedId() - 1)); };
+    amp_.onChange = [this]
+    {
+        const int id = amp_.getSelectedId();
+        const auto own = static_cast<int>(app::amps().size());
+        if (id == openFile || (id == own && captureFile_.isEmpty() && onOpenCapture))
+        {
+            sync(false); // shows the amp in use until a file is chosen
+            if (onOpenCapture)
+            {
+                onOpenCapture();
+            }
+            return;
+        }
+        model_.selectAmp(static_cast<std::size_t>(id - 1));
+    };
+    cabinet_.onChange = [this]
+    {
+        const int id = cabinet_.getSelectedId();
+        const auto own = static_cast<int>(app::cabinets().size());
+        if (id == openFile || (id == own && cabinetFile_.isEmpty() && onOpenCabinet))
+        {
+            sync(false);
+            if (onOpenCabinet)
+            {
+                onOpenCabinet();
+            }
+            return;
+        }
+        model_.selectCabinet(static_cast<std::size_t>(id - 1));
+    };
     addAndMakeVisible(amp_);
     addAndMakeVisible(cabinet_);
     for (std::size_t i = 0; i < app::ampControlCount; ++i)
@@ -178,16 +211,35 @@ AmpPanel::AmpPanel(app::RigModel& model)
     fillMenus();
 }
 
+void AmpPanel::showFiles(const juce::String& capture, const juce::String& cabinet)
+{
+    if (capture != captureFile_ || cabinet != cabinetFile_)
+    {
+        captureFile_ = capture;
+        cabinetFile_ = cabinet;
+        fillMenus();
+        sync(false);
+    }
+}
+
 void AmpPanel::fillMenus()
 {
+    amp_.clear(juce::dontSendNotification);
+    cabinet_.clear(juce::dontSendNotification);
     for (std::size_t i = 0; i < app::amps().size(); ++i)
     {
-        amp_.addItem(text(app::amps()[i].name), static_cast<int>(i) + 1);
+        const bool own = i + 1 == app::amps().size() && captureFile_.isNotEmpty();
+        amp_.addItem(own ? captureFile_ : text(app::amps()[i].name), static_cast<int>(i) + 1);
     }
+    amp_.addSeparator();
+    amp_.addItem("Open a capture file", openFile);
     for (std::size_t i = 0; i < app::cabinets().size(); ++i)
     {
-        cabinet_.addItem(text(app::cabinets()[i]), static_cast<int>(i) + 1);
+        const bool own = i + 1 == app::cabinets().size() && cabinetFile_.isNotEmpty();
+        cabinet_.addItem(own ? cabinetFile_ : text(app::cabinets()[i]), static_cast<int>(i) + 1);
     }
+    cabinet_.addSeparator();
+    cabinet_.addItem("Open a speaker recording", openFile);
 }
 
 void AmpPanel::sync(bool animate)

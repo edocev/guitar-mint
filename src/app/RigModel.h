@@ -38,6 +38,19 @@ enum class Side : std::uint8_t
 class RigModel
 {
 public:
+    /// A guitar sound: everything but the mic.
+    struct Preset
+    {
+        std::vector<EffectId> before, after;
+        std::array<bool, effectCount> on{};
+        std::array<ControlValues, effectCount> values{};
+        bool ampOn = true;
+        std::size_t amp = 0, cabinet = 0;
+        std::array<float, ampControlCount> ampValues{};
+
+        friend bool operator==(const Preset&, const Preset&) = default;
+    };
+
     RigModel();
 
     [[nodiscard]] const Rig& rig() const noexcept { return rig_; }
@@ -68,6 +81,12 @@ public:
     void loadPreset(std::size_t index);
     void savePreset();
 
+    [[nodiscard]] const std::array<Preset, presetCount>& presets() const noexcept { return presets_; }
+    [[nodiscard]] static Preset soundOf(const Rig& rig);
+    static void put(const Preset& preset, Rig& rig);
+    /// Takes over saved sounds, with anything impossible put right. Cannot be undone.
+    void restore(const Rig& rig, const std::array<Preset, presetCount>& presets);
+
     [[nodiscard]] bool canUndo() const noexcept { return !past_.empty(); }
     void undo();
 
@@ -79,15 +98,6 @@ private:
     void changed() const;
     void takeOff(EffectId id);
 
-    struct Preset
-    {
-        std::vector<EffectId> before, after;
-        std::array<bool, effectCount> on{};
-        std::array<ControlValues, effectCount> values{};
-        bool ampOn = true;
-        std::size_t amp = 0, cabinet = 0;
-        std::array<float, ampControlCount> ampValues{};
-    };
     static std::array<Preset, presetCount> factoryPresets();
 
     Rig rig_;

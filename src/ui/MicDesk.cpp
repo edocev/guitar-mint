@@ -43,7 +43,14 @@ MicDesk::MicDesk(app::RigModel& model)
         }
     };
     hear_.setClickingTogglesState(true);
-    hear_.onClick = [this] { repaint(); };
+    hear_.onClick = [this]
+    {
+        repaint();
+        if (onHear)
+        {
+            onHear(hear_.getToggleState());
+        }
+    };
     addAndMakeVisible(ladder_);
     addAndMakeVisible(mute_);
     addAndMakeVisible(hear_);

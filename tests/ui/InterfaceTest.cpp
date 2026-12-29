@@ -1,8 +1,11 @@
+#include "app/SoundsFile.h"
+#include "app/files/CabinetFile.h"
 #include "ui/MainView.h"
 
 #include <catch2/catch_session.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <iostream>
+#include <juce_audio_formats/juce_audio_formats.h>
 #include <limits>
 
 using namespace rig;
@@ -488,7 +491,7 @@ TEST_CASE("Preferences survive saving, and a damaged file gives the defaults")
     const juce::TemporaryFile temporary(".json");
     const juce::File file = temporary.getFile();
     CHECK(app::Preferences::load(file) == app::Preferences{});
-    const app::Preferences mine{"Card \"1\"", 1, 64, 96000, 42.0f, true};
+    const app::Preferences mine{"Card \"1\"", 1, 64, 96000, 42.0f, "/a/b.nam", "/c d.wav", true, true};
     REQUIRE(mine.save(file));
     CHECK(app::Preferences::load(file) == mine);
     file.replaceWithText("{ \"period\": 7, \"rate\": -1, \"volume\": 900, \"input\": \"x\"");
@@ -498,4 +501,125 @@ TEST_CASE("Preferences survive saving, and a damaged file gives the defaults")
     CHECK(repaired.period == 128);
     CHECK(repaired.rate == 48000);
     CHECK(repaired.volume == 100.0f);
+}
+
+TEST_CASE("Sounds survive saving, and a damaged file cannot break anything")
+{
+    app::RigModel first;
+    first.loadPreset(2);
+    first.add(fuzz, app::Side::afterAmp);
+    first.setAmpValue(0, 9.5f);
+    first.savePreset();
+    first.loadPreset(3);
+    first.toggle(phaser);
+    first.selectCabinet(1);
+    first.toggle(app::MicId::deEsser);
+    first.setValue(app::MicId::gain, 0, 31.0f);
+    app::RigModel second;
+    REQUIRE(app::soundsFromText(app::soundsToText(first), second));
+    CHECK(second.rig() == first.rig());
+    CHECK(second.presets() == first.presets());
+    CHECK_FALSE(second.canUndo());
+
+    const app::RigModel fresh;
+    for (const char* text : {"", "hello", "[]", "{}", "{\"version\": 2}"})
+    {
+        app::RigModel model;
+        CHECK_FALSE(app::soundsFromText(text, model));
+        CHECK(model.rig() == fresh.rig());
+    }
+    app::RigModel odd;
+    REQUIRE(app::soundsFromText(R"({"version": 1, "preset": "Nope", "now": {"before the amp": ["Echo", "Echo", 7],
+        "after the amp": ["Echo"], "effects": 5, "amp": {"type": "Nope", "Gain": 9999, "Bass": -5}}, "mic": [1]})",
+                                odd));
+    CHECK(odd.rig().before == std::vector{echo});
+    CHECK(odd.rig().after.empty());
+    CHECK(odd.rig().ampValues[0] == 10.0f);
+    CHECK(odd.rig().ampValues[1] == 0.0f);
+    CHECK(odd.rig().micValues == fresh.rig().micValues);
+}
+
+TEST_CASE("Speaker recordings load, and other files are refused with a reason")
+{
+    const juce::TemporaryFile temporary(".wav");
+    const juce::File file = temporary.getFile();
+    CHECK(app::loadCabinet(file, 48000.0).impulse == nullptr);
+    file.replaceWithText("not a sound");
+    CHECK(app::loadCabinet(file, 48000.0).problem.isNotEmpty());
+    file.deleteFile();
+    const auto write = [&file](float level)
+    {
+        file.deleteFile();
+        std::unique_ptr<juce::OutputStream> out = file.createOutputStream();
+        const auto writer = juce::WavAudioFormat().createWriterFor(
+            out, juce::AudioFormatWriterOptions{}.withSampleRate(44100.0).withNumChannels(2).withBitsPerSample(24));
+        REQUIRE(writer != nullptr);
+        juce::AudioBuffer<float> sound(2, 30000);
+        sound.clear();
+        sound.setSample(0, 0, level);
+        writer->writeFromAudioSampleBuffer(sound, 0, 30000);
+    };
+    write(0.5f);
+    const app::LoadedCabinet loaded = app::loadCabinet(file, 48000.0);
+    REQUIRE(loaded.impulse != nullptr);
+    CHECK(loaded.impulse->rate() == 48000.0);
+    write(0.0f);
+    CHECK(app::loadCabinet(file, 48000.0).impulse == nullptr);
+}
+
+TEST_CASE("Starting with the computer is one file that comes and goes")
+{
+    const juce::TemporaryFile temporary(".desktop");
+    const app::Autostart autostart(temporary.getFile());
+    CHECK_FALSE(autostart.on());
+    REQUIRE(autostart.set(true, juce::File("/opt/my \"best\" 100%/app")));
+    CHECK(autostart.on());
+    CHECK(temporary.getFile().loadFileAsString().contains(R"(Exec="/opt/my \\"best\\" 100%%/app" --hidden)"));
+    REQUIRE(autostart.set(false, {}));
+    CHECK_FALSE(autostart.on());
+}
+
+TEST_CASE("The tuner follows the string that is played, or keeps to the one picked")
+{
+    App app;
+    app.view.showScreen(MainView::Screen::tuner);
+    TunerScreen& tuner = app.view.tuner();
+    tuner.hear(196.0f, 0.07f);
+    CHECK(tuner.string() == 3);
+    CHECK(tuner.verdict() == "In tune");
+    app.mouse.click(tuner.stringKey(0));
+    CHECK(tuner.picked());
+    tuner.hear(83.5f, 0.07f);
+    CHECK(tuner.string() == 0);
+    CHECK(tuner.verdict() == "23 cents sharp");
+    for (int i = 0; i < 10; ++i)
+    {
+        tuner.hear({}, 0.07f);
+    }
+    CHECK(tuner.verdict() == "23 cents sharp"); // still readable
+    for (int i = 0; i < 20; ++i)
+    {
+        tuner.hear({}, 0.07f);
+    }
+    CHECK(tuner.verdict() == "Play a string");
+    app.mouse.click(tuner.stringKey(0));
+    CHECK_FALSE(tuner.picked());
+}
+
+TEST_CASE("Choosing your own amp without a file asks for one and keeps the amp in use")
+{
+    App app;
+    AmpPanel& amp = app.view.board().amp();
+    int asked = 0;
+    amp.onOpenCapture = [&asked] { ++asked; };
+    amp.amps().setSelectedId(4, juce::sendNotificationSync);
+    CHECK(asked == 1);
+    CHECK(app.model.rig().amp == 0);
+    amp.showFiles("Plexi", {});
+    CHECK(amp.amps().getItemText(3) == "Plexi");
+    amp.amps().setSelectedId(4, juce::sendNotificationSync);
+    CHECK(app.model.rig().amp == 3);
+    amp.amps().setSelectedId(100, juce::sendNotificationSync);
+    CHECK(asked == 2);
+    CHECK(app.model.rig().amp == 3);
 }

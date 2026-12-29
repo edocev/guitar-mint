@@ -83,6 +83,13 @@ MainView::MainView(bool demo, app::Sound* sound) : sound_(sound), demo_(demo)
             sound_->setVolume(static_cast<float>(volume_.getValue()));
         }
     };
+    desk_.onHear = [this](bool on)
+    {
+        if (sound_ != nullptr)
+        {
+            sound_->setHear(on);
+        }
+    };
     settings_.onChoose = [this](Setting setting, int index) { choose(setting, index); };
 
     for (juce::Component* child :
@@ -97,6 +104,11 @@ MainView::MainView(bool demo, app::Sound* sound) : sound_(sound), demo_(demo)
     {
         volume_.setValue(sound_->preferences().volume, juce::dontSendNotification);
         muted_ = sound_->firstStart();
+        channel_ = sound_->preferences().mic ? engine::Channel::mic : engine::Channel::guitar;
+        board_.amp().onOpenCapture = [this] { openFile(true); };
+        board_.amp().onOpenCabinet = [this] { openFile(false); };
+        sound_->use(model_);
+        applyMute(); // before the first sound
         sound_->play(channel_);
         showStatus(sound_->status());
     }
@@ -112,6 +124,10 @@ MainView::MainView(bool demo, app::Sound* sound) : sound_(sound), demo_(demo)
 MainView::~MainView()
 {
     stopTimer();
+    if (sound_ != nullptr)
+    {
+        sound_->release();
+    }
 }
 
 void MainView::sync(bool animate)
@@ -119,6 +135,10 @@ void MainView::sync(bool animate)
     board_.sync(animate);
     desk_.sync(animate);
     presets_.setSelectedId(static_cast<int>(model_.rig().preset) + 1, juce::dontSendNotification);
+    if (sound_ != nullptr)
+    {
+        sound_->update(model_.rig());
+    }
     refresh();
 }
 
@@ -150,7 +170,7 @@ void MainView::applyMute()
 {
     if (sound_ != nullptr)
     {
-        sound_->setMuted(muted_ || screen_ == Screen::tuner);
+        sound_->setMuted(muted_ || screen_ == Screen::tuner, micMuted_);
     }
 }
 
@@ -162,8 +182,13 @@ void MainView::showChannel(engine::Channel channel)
     {
         sound_->play(channel);
         untilStatus_ = 0.0f;
+        tooLoud_ = 0.0f;
     }
     refresh();
+    if (onChannel)
+    {
+        onChannel();
+    }
 }
 
 void MainView::showScreen(Screen screen)
@@ -212,8 +237,58 @@ void MainView::choose(Setting setting, int index)
     {
         p.rate = rates.at(i);
     }
+    else if (setting == Setting::startup)
+    {
+        if (!autostart_.set(index == 1, juce::File::getSpecialLocation(juce::File::currentExecutableFile)))
+        {
+            settings_.setNote("The setting could not be saved. Is the disk full?");
+        }
+        return;
+    }
     sound_->change(p);
     untilStatus_ = 0.0f;
+}
+
+void MainView::openFile(bool capture)
+{
+    const app::Preferences& p = sound_->preferences();
+    const std::string& last = capture ? p.capture : p.cabinet;
+    chooser_ =
+        std::make_unique<juce::FileChooser>(capture ? "Open an amp capture" : "Open a speaker recording",
+                                            last.empty() ? juce::File::getSpecialLocation(juce::File::userHomeDirectory)
+                                                         : juce::File(text(last)).getParentDirectory(),
+                                            capture ? "*.nam" : "*.wav;*.aif;*.aiff;*.flac");
+    chooser_->launchAsync(
+        juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+        [safe = juce::Component::SafePointer<MainView>(this), capture](const juce::FileChooser& chosen)
+        {
+            const juce::File file = chosen.getResult();
+            if (safe == nullptr || file == juce::File())
+            {
+                return;
+            }
+            if (capture)
+            {
+                safe->sound_->openCapture(file);
+                safe->model_.selectAmp(app::amps().size() - 1);
+            }
+            else
+            {
+                safe->sound_->openCabinet(file);
+                safe->model_.selectCabinet(app::cabinets().size() - 1);
+            }
+            safe->untilStatus_ = 0.0f;
+        });
+}
+
+juce::String MainView::fileProblem() const
+{
+    const app::Rig& rig = model_.rig();
+    if (rig.ampOn && rig.amp + 1 == app::amps().size() && sound_->captureProblem().isNotEmpty())
+    {
+        return sound_->captureProblem();
+    }
+    return rig.ampOn && rig.cabinet + 1 == app::cabinets().size() ? sound_->cabinetProblem() : juce::String();
 }
 
 void MainView::showStatus(const app::audio::Status& status)
@@ -232,8 +307,9 @@ void MainView::showStatus(const app::audio::Status& status)
         notice = "Connecting to " + card;
         break;
     case running:
-        notice = card + ", " + juce::String(status.format.delayMs, 1) + " ms";
-        if (status.dropouts > 0)
+        notice = guitar ? card + ", " + juce::String(status.format.delayMs, 1) + " ms"
+                        : card + "\nIn your call, choose " + text(app::audio::VirtualMic::description) + ".";
+        if (guitar && status.dropouts > 0)
         {
             notice << "\n" << status.dropouts << (status.dropouts == 1 ? " dropout" : " dropouts");
         }
@@ -248,11 +324,19 @@ void MainView::showStatus(const app::audio::Status& status)
         notice = card + " did not start. Try another sample rate or response in Settings.";
         break;
     }
+    if (!guitar && status.state == running && tooLoud_ > 0.0f)
+    {
+        notice = "Too loud. Turn down the input gain.";
+    }
     if (guitar && status.state == running)
     {
         if (tooLoud_ > 0.0f)
         {
             notice = "Too loud. Turn down the gain on " + card + ".";
+        }
+        else if (const juce::String problem = fileProblem(); problem.isNotEmpty())
+        {
+            notice = problem;
         }
         else if (!status.card.usb) // its own microphone and speakers sit next to each other
         {
@@ -301,6 +385,7 @@ void MainView::showStatus(const app::audio::Status& status)
                    static_cast<int>(std::ranges::find(periods, p.period) - periods.begin()));
     settings_.show(Setting::rate, {"44.1 kHz", "48 kHz", "96 kHz"},
                    static_cast<int>(std::ranges::find(rates, p.rate) - rates.begin()));
+    settings_.show(Setting::startup, {"No", "Yes, in the panel"}, autostart_.on() ? 1 : 0);
     settings_.setNote(status.state == running && !status.realtime
                           ? "This system gives the sound no priority, so it may crackle. Choose Safest."
                           : juce::String());
@@ -332,7 +417,16 @@ void MainView::tick(float seconds)
         if (untilStatus_ <= 0.0f)
         {
             untilStatus_ = 0.2f;
+            sound_->poll();
+            board_.amp().showFiles(sound_->captureName(), sound_->cabinetName());
             showStatus(sound_->status());
+        }
+        untilPitch_ -= seconds;
+        if (tuner_.isVisible() && untilPitch_ <= 0.0f)
+        {
+            constexpr float often = 0.07f;
+            untilPitch_ = often;
+            tuner_.hear(sound_->pitch(), often);
         }
         levels = {meterLevel(peak), meterLevel(sound_->takeOutputPeak()), true};
     }

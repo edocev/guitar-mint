@@ -1,3 +1,4 @@
+#include "app/SingleInstance.h"
 #include "app/audio/Cards.h"
 #include "app/audio/Session.h"
 #include "app/audio/SoundServer.h"
@@ -350,4 +351,60 @@ TEST_CASE("After a crash the old mic becomes the default again")
     CHECK(server.source == "blue");
     CHECK(server.modules.find("31") == std::string::npos);
     CHECK_FALSE(std::filesystem::exists(file));
+}
+
+TEST_CASE("The mic for calls comes back after the sound server restarts, and still knows the original")
+{
+    const Speakers folder;
+    const std::string file = folder.file.string();
+    std::filesystem::create_directories(folder.file.parent_path());
+    FakeMics server;
+    {
+        VirtualMic mic(file, file + ".pipe", [&server](const std::vector<std::string>& a) { return server(a); });
+        REQUIRE(mic.open());
+        close(server.reader);
+        server.modules = "1\tmodule-x\t\n"; // restarted: our mic is gone and something else is the default
+        server.source = "webcam";
+        CHECK_FALSE(mic.lost());
+        mic.write(std::vector<float>{0.5f});
+        CHECK(mic.lost());
+        REQUIRE(mic.open());
+        CHECK_FALSE(mic.lost());
+        CHECK(server.source == VirtualMic::name);
+        CHECK(server.modules.find(VirtualMic::name) != std::string::npos);
+        mic.write(std::vector<float>{0.5f});
+        std::int16_t heard = 0;
+        CHECK(read(server.reader, &heard, sizeof(heard)) == 2);
+        close(server.reader);
+    }
+    CHECK(server.source == "blue");
+}
+
+TEST_CASE("It is known whether a call is listening")
+{
+    std::string outputs = "14\t9\t62\tmodule-x\tfloat32le\n";
+    const auto server = [&outputs](const std::vector<std::string>& a) -> std::string
+    { return a.back() == "sources" ? "9\tblue\tx\n15\tguitar_and_mic\tx\n" : outputs; };
+    CHECK_FALSE(VirtualMic::inUse(server));
+    outputs += "20\t15\t70\tmodule-x\ts16le\n";
+    CHECK(VirtualMic::inUse(server));
+    CHECK_FALSE(VirtualMic::inUse([](const auto&) { return std::string(); }));
+}
+
+TEST_CASE("A second start asks the first one to show itself")
+{
+    const std::string name = "rig-test-" + std::to_string(getpid());
+    {
+        const rig::app::SingleInstance one(name);
+        const rig::app::SingleInstance two(name);
+        CHECK(one.first());
+        CHECK_FALSE(two.first());
+        CHECK_FALSE(one.asked());
+        two.askToShow();
+        two.askToShow();
+        CHECK(one.asked());
+        CHECK_FALSE(one.asked());
+        CHECK(rig::app::SingleInstance(name + "-other").first());
+    }
+    CHECK(rig::app::SingleInstance(name).first()); // the name is free again
 }

@@ -26,6 +26,7 @@ public:
     [[nodiscard]] juce::String sign() const { return muted_ ? "You are muted" : "Calls can hear you"; }
 
     std::function<void()> onMute;
+    std::function<void(bool)> onHear;
 
     void paint(juce::Graphics& g) override;
     void resized() override;

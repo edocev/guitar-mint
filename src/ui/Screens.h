@@ -13,6 +13,9 @@ public:
     TunerScreen();
     void setCents(std::optional<float> cents); // nothing while no note is heard
     void setString(int index);
+    /// Follows the pitch to the nearest string, unless the player picked one. Clicking it again lets go.
+    void hear(std::optional<float> hz, float seconds);
+    [[nodiscard]] bool picked() const noexcept { return picked_; }
     [[nodiscard]] int string() const noexcept { return string_; }
     [[nodiscard]] juce::String verdict() const;
     [[nodiscard]] Key& stringKey(std::size_t i) { return *keys_.at(i); }
@@ -22,6 +25,8 @@ public:
 private:
     std::vector<std::unique_ptr<Key>> keys_;
     int string_ = 1;
+    bool picked_ = false;
+    float sinceNote_ = 0.0f;
     std::optional<float> cents_;
     Picture display_, glass_;
 };
@@ -32,7 +37,6 @@ enum class Setting : std::uint8_t
     input,
     response,
     rate,
-    footController,
     startup
 };
 

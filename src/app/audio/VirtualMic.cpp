@@ -2,14 +2,17 @@
 
 #include <algorithm>
 #include <array>
+#include <cerrno>
 #include <cmath>
 #include <csignal>
 #include <cstdint>
 #include <fcntl.h>
 #include <filesystem>
 #include <fstream>
+#include <sstream>
 #include <unistd.h>
 #include <utility>
+#include <vector>
 
 namespace rig::app::audio
 {
@@ -48,15 +51,24 @@ bool VirtualMic::open()
 {
     if (descriptor_ >= 0)
     {
-        return true;
+        if (server_({"list", "short", "modules"}).find(std::string("source_name=") + name) != std::string::npos)
+        {
+            return true;
+        }
+        ::close(descriptor_); // the sound server was restarted, and our mic went with it
+        descriptor_ = -1;
     }
+    lost_.store(false);
     unload();
-    original_ = defaultSource();
-    if (original_ == name || original_.ends_with(".monitor"))
-    {
-        original_.clear();
-    }
     std::error_code ignored;
+    if (!std::filesystem::exists(file_, ignored)) // else the mic to give back is known, from before the trouble
+    {
+        original_ = defaultSource();
+        if (original_ == name || original_.ends_with(".monitor"))
+        {
+            original_.clear();
+        }
+    }
     std::filesystem::create_directories(std::filesystem::path(file_).parent_path(), ignored);
     std::ofstream(file_) << original_ << '\n';
     std::filesystem::remove(pipe_, ignored);
@@ -102,6 +114,27 @@ void VirtualMic::close()
     original_.clear();
 }
 
+bool VirtualMic::inUse(const Server& server)
+{
+    // "15 guitar_and_mic module..." and then "outputs: number, source number, ..."
+    const auto lines = [&server](const char* what)
+    {
+        std::istringstream all(server({"list", "short", what}));
+        std::vector<std::array<std::string, 2>> rows;
+        for (std::string line; std::getline(all, line);)
+        {
+            std::istringstream row(line);
+            rows.emplace_back();
+            row >> rows.back()[0] >> rows.back()[1];
+        }
+        return rows;
+    };
+    const auto sources = lines("sources");
+    const auto ours = std::ranges::find_if(sources, [](const auto& row) { return row[1] == name; });
+    return ours != sources.end() &&
+           std::ranges::any_of(lines("source-outputs"), [&](const auto& row) { return row[1] == (*ours)[0]; });
+}
+
 void VirtualMic::repairOldCrash()
 {
     std::ifstream in(file_);
@@ -124,7 +157,8 @@ void VirtualMic::write(std::span<const float> samples) noexcept
         }
         if (::write(descriptor_, block.data(), count * sizeof(std::int16_t)) < 0)
         {
-            return; // full, because no program is listening
+            lost_.store(errno == EPIPE, std::memory_order_relaxed); // else it is full, as no program listens
+            return;
         }
         samples = samples.subspan(count);
     }

@@ -132,16 +132,25 @@ void Session::run()
             publish(active.mode == Mode::off ? State::off : State::starting);
             tryAgain = Clock::now();
         }
+        if (micStream_.running() && virtualMic_.lost())
+        {
+            stop();
+            wasRunning = false;
+            tryAgain = Clock::now();
+        }
         if (running())
         {
             wasRunning = true;
-            publish(State::running);
+            if (active.mode == Mode::guitar || micStream_.recording())
+            {
+                publish(State::running);
+            }
             continue;
         }
         if (wasRunning) // the card went away
         {
             wasRunning = false;
-            publish(State::noCard, stream_.error());
+            publish(State::noCard, active.mode == Mode::guitar ? stream_.error() : 0);
             stop();
             tryAgain = Clock::now() + 1s;
         }
@@ -153,6 +162,7 @@ void Session::run()
                 speakers_.comeBack(); // does nothing unless something is left to put back
             }
             start(active);
+            wasRunning = running();
         }
     }
 }
@@ -222,8 +232,7 @@ void Session::startMic(const Wish& wish, const std::vector<Card>& cards)
     {
         const std::lock_guard lock(mutex_);
         status_.format.inputs = source->channels;
-    }
-    publish(State::running);
+    } // "running" is shown once sound arrives
 }
 
 void Session::stop()

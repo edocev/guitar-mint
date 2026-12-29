@@ -2,6 +2,7 @@
 
 #include "app/audio/SoundServer.h"
 
+#include <atomic>
 #include <span>
 
 namespace rig::app::audio
@@ -25,6 +26,10 @@ public:
     [[nodiscard]] bool open(); // true if it is there, also when it already was
     void close();              // removes it, and gives the default back to the mic that had it
     void repairOldCrash();     // call once at the start
+    /// True if some program, such as a call, is recording from it now.
+    [[nodiscard]] static bool inUse(const Server& server = pactl);
+    /// True once writing found nobody at the other end: the mic was taken away. Stop the audio and open() again.
+    [[nodiscard]] bool lost() const noexcept { return lost_.load(std::memory_order_relaxed); }
     /// Audio side. Never waits: if nobody reads, the sound is dropped.
     void write(std::span<const float> samples) noexcept;
 
@@ -35,6 +40,7 @@ private:
     std::string file_, pipe_;
     Server server_;
     std::string original_;
-    int descriptor_ = -1;
+    int descriptor_ = -1; // changes only while no audio runs
+    std::atomic<bool> lost_{false};
 };
 } // namespace rig::app::audio

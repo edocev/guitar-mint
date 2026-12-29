@@ -294,15 +294,7 @@ void RigModel::loadPreset(std::size_t i)
         return;
     }
     checkpoint();
-    const Preset& preset = presets_[i];
-    rig_.before = preset.before;
-    rig_.after = preset.after;
-    rig_.effectOn = preset.on;
-    rig_.effectValues = preset.values;
-    rig_.ampOn = preset.ampOn;
-    rig_.amp = preset.amp;
-    rig_.cabinet = preset.cabinet;
-    rig_.ampValues = preset.ampValues;
+    put(presets_[i], rig_);
     rig_.preset = i;
     rig_.edited = false;
     changed();
@@ -310,9 +302,69 @@ void RigModel::loadPreset(std::size_t i)
 
 void RigModel::savePreset()
 {
-    presets_[rig_.preset] = {rig_.before, rig_.after, rig_.effectOn, rig_.effectValues,
-                             rig_.ampOn,  rig_.amp,   rig_.cabinet,  rig_.ampValues};
+    presets_[rig_.preset] = soundOf(rig_);
     rig_.edited = false;
+    endGesture();
+    changed();
+}
+
+RigModel::Preset RigModel::soundOf(const Rig& rig)
+{
+    return {rig.before, rig.after, rig.effectOn, rig.effectValues, rig.ampOn, rig.amp, rig.cabinet, rig.ampValues};
+}
+
+void RigModel::put(const Preset& preset, Rig& rig)
+{
+    rig.before = preset.before;
+    rig.after = preset.after;
+    rig.effectOn = preset.on;
+    rig.effectValues = preset.values;
+    rig.ampOn = preset.ampOn;
+    rig.amp = preset.amp;
+    rig.cabinet = preset.cabinet;
+    rig.ampValues = preset.ampValues;
+}
+
+void RigModel::restore(const Rig& rig, const std::array<Preset, presetCount>& presets)
+{
+    const auto fit = [](float& value, const ControlSpec& spec)
+    { value = std::isfinite(value) ? std::clamp(value, spec.low, spec.high) : spec.initial; };
+    const auto fitAll = [&fit](auto& values, const auto& specs)
+    {
+        for (std::size_t i = 0; i < specs.size(); ++i)
+        {
+            for (std::size_t c = 0; c < specs[i].controls.size(); ++c)
+            {
+                fit(values[i][c], specs[i].controls[c]);
+            }
+        }
+    };
+    const auto repair = [&](Preset sound)
+    {
+        std::array<bool, effectCount> seen{};
+        for (std::vector<EffectId>* row : {&sound.before, &sound.after}) // every pedal once at most
+        {
+            std::erase_if(*row, [&seen](EffectId id)
+                          { return index(id) >= effectCount || std::exchange(seen[index(id)], true); });
+        }
+        fitAll(sound.values, effects());
+        for (std::size_t c = 0; c < ampControlCount; ++c)
+        {
+            fit(sound.ampValues[c], ampControls()[c]);
+        }
+        sound.amp = sound.amp < amps().size() ? sound.amp : 0;
+        sound.cabinet = sound.cabinet < cabinets().size() ? sound.cabinet : 0;
+        return sound;
+    };
+    for (std::size_t i = 0; i < presetCount; ++i)
+    {
+        presets_[i] = repair(presets[i]);
+    }
+    rig_ = rig;
+    put(repair(soundOf(rig)), rig_);
+    fitAll(rig_.micValues, micSections());
+    rig_.preset = rig.preset < presetCount ? rig.preset : 0;
+    past_.clear();
     endGesture();
     changed();
 }

@@ -35,4 +35,20 @@ void apply(const Rig& rig, engine::Rack& rack)
         rack.setAmp(c, rig.ampValues[c]);
     }
 }
+
+void apply(const Rig& rig, engine::MicEngine& mic)
+{
+    static_assert(micCount == engine::micPartCount);
+    static_assert(static_cast<int>(MicId::noiseFilter) == static_cast<int>(engine::MicPart::noiseFilter) &&
+                  static_cast<int>(MicId::reverb) == static_cast<int>(engine::MicPart::reverb));
+    for (std::size_t i = 0; i < micCount; ++i)
+    {
+        const auto part = static_cast<engine::MicPart>(i);
+        mic.set(part, rig.micOn[i] || part == engine::MicPart::gain); // the input gain has no switch
+        for (std::size_t c = 0; c < maxControls; ++c)
+        {
+            mic.set(part, c, rig.micValues[i][c]);
+        }
+    }
+}
 } // namespace rig::app

@@ -72,6 +72,7 @@ public:
 
     void wish(const Wish& wish);
     [[nodiscard]] Status status() const;
+    void setHearGain(float gain) noexcept { micStream_.setHearGain(gain); }
     [[nodiscard]] float takeLoad() noexcept { return stream_.takeLoad(); }
 
 private:

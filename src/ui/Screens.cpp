@@ -1,5 +1,7 @@
 #include "ui/Screens.h"
 
+#include "dsp/core/Pitch.h"
+
 #include <array>
 #include <cmath>
 
@@ -20,7 +22,12 @@ TunerScreen::TunerScreen()
         auto key = std::make_unique<Key>(strings[i], Key::Style::raised, 24.0f);
         key->setToggleable(true);
         key->setTitle("String " + juce::String(6 - static_cast<int>(i)) + ", " + strings[i]);
-        key->onClick = [this, i] { setString(static_cast<int>(i)); };
+        key->onClick = [this, i]
+        {
+            picked_ = !(picked_ && string_ == static_cast<int>(i));
+            setString(static_cast<int>(i));
+            setCents({});
+        };
         addAndMakeVisible(*key);
         keys_.push_back(std::move(key));
     }
@@ -44,6 +51,33 @@ void TunerScreen::setCents(std::optional<float> cents)
         cents_ = cents;
         repaint();
     }
+}
+
+void TunerScreen::hear(std::optional<float> hz, float seconds)
+{
+    if (!hz)
+    {
+        sinceNote_ += seconds;
+        if (sinceNote_ > 1.5f) // a string fades before one is done reading
+        {
+            setCents({});
+        }
+        return;
+    }
+    const dsp::StringTuning nearest = dsp::nearestString(*hz);
+    float cents = nearest.cents;
+    if (picked_)
+    {
+        cents = dsp::centsBetween(*hz, dsp::standardTuning[static_cast<std::size_t>(string_)]);
+    }
+    else if (nearest.string != string_)
+    {
+        setString(nearest.string);
+        cents_.reset();
+    }
+    const bool steady = cents_ && sinceNote_ < 0.3f && std::abs(cents - *cents_) < 15.0f;
+    setCents(steady ? *cents_ + (cents - *cents_) * 0.35f : cents);
+    sinceNote_ = 0.0f;
 }
 
 juce::String TunerScreen::verdict() const
@@ -117,8 +151,7 @@ void TunerScreen::paint(juce::Graphics& g)
 
 SettingsScreen::SettingsScreen()
 {
-    for (const char* label :
-         {"Audio interface", "Input", "Response", "Sample rate", "Foot controller", "Start with the computer"})
+    for (const char* label : {"Audio interface", "Input", "Response", "Sample rate", "Start with the computer"})
     {
         auto choice = std::make_unique<DropDown>(label, DropDown::Style::display, 16.0f);
         const auto setting = static_cast<Setting>(rows_.size());
@@ -194,6 +227,6 @@ void SettingsScreen::paint(juce::Graphics& g)
         g.drawText(rows_[i].label, 26, y, 400, 66, juce::Justification::centredLeft, false);
     }
     g.setFont(font(Face::normal, 500, 16));
-    g.drawText(note_, 26, 92 + 66 * 6 + 8, 760, 30, juce::Justification::centredLeft, false);
+    g.drawText(note_, 26, 92 + 66 * 5 + 8, 760, 30, juce::Justification::centredLeft, false);
 }
 } // namespace rig::ui

@@ -51,6 +51,10 @@ public:
     explicit AmpPanel(app::RigModel& model);
     void sync(bool animate);
     void setLevel(float level);
+    /// The names of the player's own files, or nothing.
+    void showFiles(const juce::String& capture, const juce::String& cabinet);
+    std::function<void()> onOpenCapture,
+        onOpenCabinet; // choosing the player's own when there is no file yet, or another
     [[nodiscard]] Footswitch& footswitch() noexcept { return switch_; }
     [[nodiscard]] Dial& dial(std::size_t i) { return *dials_.at(i); }
     [[nodiscard]] DropDown& amps() noexcept { return amp_; }
@@ -65,6 +69,7 @@ private:
     [[nodiscard]] juce::Rectangle<int> window() const;
 
     app::RigModel& model_;
+    juce::String captureFile_, cabinetFile_;
     DropDown amp_, cabinet_;
     std::vector<std::unique_ptr<Dial>> dials_;
     Footswitch switch_;
