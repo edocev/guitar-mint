@@ -44,7 +44,7 @@ public:
     void refresh()
     {
         const bool guitar = window_.view().channel() == engine::Channel::guitar;
-        juce::Image image(juce::Image::ARGB, 64, 64, true);
+        const juce::Image image(juce::Image::ARGB, 64, 64, true);
         juce::Graphics g(image);
         juce::Path shape;
         if (guitar) // a plectrum

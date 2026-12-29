@@ -1,20 +1,26 @@
-# 5. Real amp tones through Neural Amp Modeler files
+# 5. Built-in amps, and captures of real ones
 
-Date: 2026-12-29. Status: proposed. Needs approval before any dependency is added.
+Date: 2026-12-29. Status: accepted.
 
-**Proposal.** The Amp pedal loads two files: a `.nam` capture of a real amp and an impulse response (IR) of a speaker cabinet.
+**Decision.** Three amps and two cabinets are our own code. The fourth amp plays the user's `.nam` file with
+[NeuralAmpModelerCore](https://github.com/sdatkinson/NeuralAmpModelerCore), and the third cabinet plays the user's
+speaker recording (WAV, AIFF or FLAC, the first 0.1 s at most).
 
-| Need | Candidate | Licence |
+**Why.** The app sounds complete without downloading anything, and captures are there for those who want one exact amp.
+NAM Core is MIT, reads every kind of file, and is what the captures are made with.
+
+**Cost**, as a share of the time available, on a laptop from 2020 at 48 kHz and 64 samples:
+
+| | Average | Worst block |
 |---|---|---|
-| Amp captures | [NeuralAudio](https://github.com/mikeoliphant/NeuralAudio) or [NeuralAmpModelerCore](https://github.com/sdatkinson/NeuralAmpModelerCore) | MIT |
-| Speaker IRs | [FFTConvolver](https://github.com/HiFi-LoFi/FFTConvolver) | MIT |
-| Klon-style overdrive | [KlonCentaur](https://github.com/jatinchowdhury18/KlonCentaur) as reference | BSD-3-Clause |
-| Other pedal circuits | [chowdsp_wdf](https://github.com/Chowdhury-DSP/chowdsp_wdf) building blocks | BSD-3-Clause |
+| Built-in amp with a typical preset | 4 to 7% | |
+| Everything on | 10.5% | 18% |
+| Standard capture (A1) | 27 to 30% | 47 to 69% |
+| New small capture (A2) | 9 to 14% | |
 
 **Limits.**
-- [TONE3000](https://www.tone3000.com/api/terms), the large capture library, forbids bundling its content without written
-  permission. Users can load files they download. In-app browsing is possible later under its API terms.
+- A capture plays only at the sample rate it was made for, nearly always 48 kHz. The app says so instead of resampling.
+- [TONE3000](https://www.tone3000.com/api/terms), the large capture library, forbids bundling its content without
+  written permission. Users load the files they download.
 - Anything we bundle must be captured by us or carry a licence that allows it.
-- Avoid copying GPLv3-only code (BYOD, some chowdsp modules) unless the licence mix with AGPLv3 is checked.
-
-**Open questions.** CPU cost on a modest laptop at 64 samples: benchmark both amp libraries before choosing.
+- On processors without AVX2 captures need far more time. `RIG_AVX2` is chosen by the computer that builds.

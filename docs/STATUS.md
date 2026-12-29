@@ -3,31 +3,44 @@
 Updated: 2026-12-29
 
 ## Now
-The approved design runs as a real JUCE interface: pedalboard, four amps, mic desk, tuner, settings, undo, presets,
-keyboard. It makes no sound yet, and says so. Run with `--demo` to see meters, lamps and valves move, `--calm` for no
-animation.
+The app works from end to end on the computer it was written with. Guitar mode, mic mode, eight pedals, three amps, two
+cabinets, own captures and speaker recordings, tuner, saved presets, panel icon, start with the computer.
+**Nobody has listened to it yet.** Everything below is measured, not heard.
 
-- `src/app/RigModel` holds every sound setting, preset and undo step. It has no JUCE, so the sanitizers test it.
-- `src/ui/MainView` is drawn at 1264 x 842 and scaled by the window. Heavy drawing is cached in `ui/Picture`.
-- `tests/ui/InterfaceTest.cpp` presses the real controls. `RIG_SHOTS=<folder>` saves pictures of every screen.
+- `src/app/Sound` joins the window, the settings on disk and the engines. `src/app/audio/Session` owns the sound card.
+- Files: `~/.config/guitar-and-mic/settings.json` and `sounds.json`. `RIG_CONFIG=<folder>` uses another folder.
+- `scripts/install.sh` puts the app in the user's menu.
+- `tools/card-check` streams silence through the real card. `tools/render <folder>` measures presets and writes WAV files.
 
-Verified locally: `debug` and `release` (all tests), `asan`, lint, format. The realtime review found no faults.
-Design rules: `docs/design/DESIGN.md`. Reference: `docs/design/mockup.html`. Tone proposal: ADR 0005.
-The app must work with any audio interface. The earlier prototype app is retired only once this one matches it.
+## Measured
+- Delay shown: 8.0 ms at 48 kHz with 128 samples, 4.0 ms with 64. Calculated from the buffers, not measured with a cable.
+- Time used per block: typical presets 4 to 7%, everything on 10.5%, a standard capture 27 to 30%.
+- Presets are within 2 dB of each other.
+- Tested on the real card: start, quit, `kill`, crash and restart, the virtual mic vanishing, a second launch, closing to
+  the panel. The default mic and speakers came back each time.
 
 ## Not verified yet
-- CI has never run, because the repository is not published. RealtimeSanitizer runs only in CI, so it is unproven too.
-- Interface tests send events to the controls directly, not through the window system.
+- The sound itself: `docs/LISTENING.md`.
+- A real call with "Processed mic", "Hear myself", and unplugging the card while playing.
+- The questions and menus of the panel icon were not clicked by a test.
+- PipeWire, other interfaces, other desktops.
+- CI has never run, because the repository is not published. RealtimeSanitizer runs only there. Locally a test counts
+  memory requests while playing, and finds none.
 
 ## Next step
-1. Approval of the interface.
-2. Phase 2, sound. It starts with realtime priority: the default user limits allow none.
-3. Before amps: approval of Neural Amp Modeler (ADR 0005), then a CPU benchmark.
+1. The listening checklist, and fixing what it finds.
+2. 30 minutes of playing without a dropout.
+3. Then the earlier prototype app can go. Not before.
 4. Before publishing: choose the public name (`RIG_PRODUCT_NAME` in `CMakeLists.txt`). Avoid "Guitar Rig", an existing
    commercial product.
 
 ## Known issues
+- After a crash, calls hear silence until the app starts again. See ADR 0006.
+- Switching back to a capture may let through a little of the last note played with it, as it has no quick reset.
+- A damaged capture is refused with a message. A WaveNet file made to lie about its size on purpose could still crash
+  the app, as the library reads its numbers before it counts them. Worth reporting to its authors.
+- Captures play only at the sample rate they were made for.
+- On processors without AVX2 captures may be too slow. There is no ARM version of the fast path.
 - JUCE's helper tool must be built with our compiler, not the system default. Handled in `cmake/Dependencies.cmake`.
-- Settings are shown but disabled until sound exists. Saved presets last only until the app closes.
 - JUCE cannot blur what is behind a menu, so menus are solid dark instead of the mockup's smoked glass.
 - Animations are turned off only by `--calm`. Following the desktop's reduced motion setting is still to do.

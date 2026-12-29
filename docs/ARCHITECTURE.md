@@ -1,22 +1,24 @@
 # Architecture
 
-Status: agreed design. Only the parts marked *built* exist.
+Status: built.
 
 ## Modules
 | Folder | Job | May include |
 |---|---|---|
 | `src/dsp` | Effects and signal maths, pure C++ | standard library |
 | `src/engine` | Channels, effect chain, parameters, limiter | `dsp` |
-| `src/app` | JUCE: devices, PulseAudio, MIDI, presets | `engine`, `dsp`, JUCE |
+| `src/app` | Sound card, sound server, files, settings. `app/audio` and the model are free of JUCE | `engine`, `dsp`, JUCE |
 | `src/ui` | Windows and controls, plus the entry point | everything above |
 
-`scripts/check_layers.py` enforces this and runs as a test (*built*).
+`scripts/check_layers.py` enforces this and runs as a test.
 
 ## Signal flow
 ```
-input -> Guitar/Mic switch -> that channel's chain -> level, pan -> limiter -> mute -> output
+guitar: ALSA -> pedals, amp, pedals (Rack)  -> volume -> limiter -> mute -> ALSA
+mic:    PulseAudio -> eight sections (MicEngine) -> limiter -> mute -> virtual mic, and headphones if wanted
 ```
-- One channel is live at a time (`engine/ActiveChannel`, *built*). The other uses no CPU. Switching crossfades.
+- One channel is live at a time (`app/audio/Session`). The other uses no CPU. Changing over takes a moment, as the
+  card changes hands.
 - **Guitar mode** reserves the audio interface from PulseAudio through the D-Bus device reservation protocol and opens it
   directly, for low delay. The reservation ends with the process, so a crash returns the device.
 - **Mic mode** shares the interface through PulseAudio, so calls stay audible, and publishes the processed mic as a
@@ -26,9 +28,13 @@ input -> Guitar/Mic switch -> that channel's chain -> level, pan -> limiter -> m
 | Thread | Does | Never does |
 |---|---|---|
 | Audio | `process()`, reads parameters, writes meters | anything that can block or allocate |
+| Session | Borrows and returns the card, starts streams, recovers from unplugging | touch the window |
 | Message (UI) | Controls, drawing, builds new chains, frees old ones | waits for the audio thread |
 
 - Parameters: one atomic each, smoothed on the audio thread.
-- Chain edits: the message thread prepares the new chain and passes it through a lock-free queue. The audio thread
-  crossfades to it, then hands the old one back to be freed.
+- Effects run in ticks of 16 samples. An effect that is off costs nothing.
+- All pedals always exist, so their order is one atomic number. While it changes, the sound closes for a moment between
+  all pedals, or an echo would repeat the jump.
+- Captures and cabinet recordings load on a worker and reach the audio thread through `engine/Handover`, which also
+  brings the old one back to be freed.
 - Meters: atomics written by the audio thread and polled by the UI.

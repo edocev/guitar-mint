@@ -72,6 +72,7 @@ add_library(nam STATIC EXCLUDE_FROM_ALL ${nam_sources})
 target_compile_definitions(nam PUBLIC NAM_SAMPLE_FLOAT PRIVATE NAM_ENABLE_A2_FAST)
 target_include_directories(nam SYSTEM PUBLIC "${nam_dir}" "${eigen_dir}" "${nam_dir}/Dependencies/nlohmann")
 target_link_libraries(nam PRIVATE rig_fast)
+target_compile_options(nam PUBLIC "SHELL:-include \"${CMAKE_CURRENT_LIST_DIR}/json_assert.h\"")
 # Each kind of capture registers itself at start. Nothing refers to that code, so the linker would leave it out.
 target_link_options(nam INTERFACE "LINKER:--whole-archive,$<TARGET_FILE:nam>,--no-whole-archive")
 

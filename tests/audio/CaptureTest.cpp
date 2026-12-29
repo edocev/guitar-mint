@@ -56,8 +56,13 @@ TEST_CASE("Files that are not captures are refused with a reason")
     const auto folder = std::filesystem::temp_directory_path();
     CHECK_FALSE(app::loadCapture(folder / "does-not-exist.nam", 48000.0).capture);
     const auto file = folder / ("rig-broken-" + std::to_string(getpid()) + ".nam");
-    for (const char* text :
-         {"", "hello", "{}", "[1,2]", R"({"version":"0.5.4","architecture":"WaveNet","config":{},"weights":[1]})"})
+    for (
+        const char* text :
+        {"", "hello", "{}", "[1,2]", R"({"version":"0.5.4","architecture":"WaveNet","config":{},"weights":[1]})",
+         R"({"version":"0.5.4","architecture":"WaveNet","config":{"layers":[{}]},"weights":[]})",
+         R"({"version":"0.5.4","architecture":"LSTM","config":{"num_layers":"x"},"weights":[1]})",
+         R"({"version":"0.5.4","architecture":"LSTM","config":{"num_layers":1,"input_size":1,"hidden_size":3},"weights":[1]})",
+         R"({"version":"0.5.4","architecture":"Linear","config":{},"weights":null})"})
     {
         std::ofstream(file) << text;
         const app::LoadedCapture loaded = app::loadCapture(file, 48000.0);

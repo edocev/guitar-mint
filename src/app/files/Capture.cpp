@@ -6,7 +6,9 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdint>
 #include <exception>
+#include <fstream>
 
 namespace rig::app
 {
@@ -42,13 +44,43 @@ private:
     float gain_ = 1.0f;
     std::array<float, dsp::tick> in_{}, out_{};
 };
+constexpr const char* unreadable = "This file could not be read as an amp capture";
+
+/// The library reads an LSTM's numbers without checking that there are enough, so this counts them first.
+bool complete(const nlohmann::json& json)
+{
+    if (json.at("architecture") != "LSTM")
+    {
+        return true; // the others are counted by the library
+    }
+    const nlohmann::json& config = json.at("config");
+    const auto layers = config.at("num_layers").get<std::int64_t>();
+    const auto input = config.at("input_size").get<std::int64_t>();
+    const auto hidden = config.at("hidden_size").get<std::int64_t>();
+    const auto outputs = config.value("out_channels", std::int64_t{1});
+    for (const std::int64_t size : {layers, input, hidden, outputs})
+    {
+        if (size < 1 || size > 4096)
+        {
+            return false;
+        }
+    }
+    const auto cell = [hidden](std::int64_t from) { return 4 * hidden * (from + hidden) + 4 * hidden + 2 * hidden; };
+    const std::int64_t needed = cell(input) + (layers - 1) * cell(hidden) + outputs * (hidden + 1);
+    return json.at("weights").size() == static_cast<std::size_t>(needed);
+}
 } // namespace
 
 LoadedCapture loadCapture(const std::filesystem::path& file, double sampleRate)
 {
     try
     {
-        std::unique_ptr<nam::DSP> model = nam::get_dsp(file);
+        const nlohmann::json json = nlohmann::json::parse(std::ifstream(file));
+        if (!complete(json))
+        {
+            return {nullptr, unreadable};
+        }
+        std::unique_ptr<nam::DSP> model = nam::get_dsp(json);
         if (model == nullptr || model->NumInputChannels() != 1 || model->NumOutputChannels() != 1)
         {
             return {nullptr, "This file is not a guitar amp capture"};
@@ -64,7 +96,7 @@ LoadedCapture loadCapture(const std::filesystem::path& file, double sampleRate)
     }
     catch (const std::exception&) // damaged, too new, or not a .nam file at all
     {
-        return {nullptr, "This file could not be read as an amp capture"};
+        return {nullptr, unreadable};
     }
 }
 } // namespace rig::app

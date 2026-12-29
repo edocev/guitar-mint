@@ -12,6 +12,7 @@
 #include <unistd.h>
 #include <utility>
 
+// Chains of ALSA calls that stop at the first error. NOLINTBEGIN(bugprone-assignment-in-if-condition)
 namespace rig::app::audio
 {
 namespace
@@ -286,3 +287,4 @@ void Stream::loop(engine::Processor& processor) noexcept
     running_.store(false, std::memory_order_release);
 }
 } // namespace rig::app::audio
+// NOLINTEND(bugprone-assignment-in-if-condition)

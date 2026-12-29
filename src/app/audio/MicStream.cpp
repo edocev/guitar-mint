@@ -12,6 +12,8 @@ namespace rig::app::audio
 namespace
 {
 constexpr std::uint32_t rate = 48000;
+// The library's flags are made to be combined. NOLINTNEXTLINE(clang-analyzer-optin.core.EnumCastOutOfRange)
+const auto stay = static_cast<pa_stream_flags_t>(PA_STREAM_DONT_MOVE | PA_STREAM_ADJUST_LATENCY);
 constexpr auto automatic = static_cast<std::uint32_t>(-1);
 
 /// The sound server's thread stands still while one of these lives.
@@ -114,8 +116,7 @@ bool MicStream::connect()
     pa_stream_set_read_callback(record_, arrived, this);
     const pa_buffer_attr recordSize{automatic, automatic, automatic, automatic,
                                     static_cast<std::uint32_t>(block * sizeof(float) * spec.channels)};
-    if (pa_stream_connect_record(record_, source_.name.c_str(), &recordSize,
-                                 static_cast<pa_stream_flags_t>(PA_STREAM_DONT_MOVE | PA_STREAM_ADJUST_LATENCY)) < 0)
+    if (pa_stream_connect_record(record_, source_.name.c_str(), &recordSize, stay) < 0)
     {
         return false;
     }
@@ -129,8 +130,7 @@ bool MicStream::connect()
         {
             pa_stream_connect_playback(play_, nullptr, &playSize,
                                        // never moves from headphones to the speakers, where it would howl
-                                       static_cast<pa_stream_flags_t>(PA_STREAM_DONT_MOVE | PA_STREAM_ADJUST_LATENCY),
-                                       nullptr, nullptr);
+                                       stay, nullptr, nullptr);
         }
     }
     return true;

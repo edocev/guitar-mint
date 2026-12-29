@@ -111,6 +111,7 @@ std::string runProgram(const std::vector<std::string>& command)
     }
     std::vector<std::string> copy = command;
     std::vector<char*> arguments;
+    arguments.reserve(copy.size() + 1);
     for (std::string& part : copy)
     {
         arguments.push_back(part.data());
@@ -118,7 +119,7 @@ std::string runProgram(const std::vector<std::string>& command)
     arguments.push_back(nullptr);
     std::vector<char*> environment;
     std::string english = "LC_ALL=C"; // pactl translates its labels
-    for (char** entry = environ; *entry != nullptr; ++entry)
+    for (char* const* entry = environ; *entry != nullptr; ++entry)
     {
         if (!std::string_view(*entry).starts_with("LC_ALL="))
         {

@@ -121,7 +121,7 @@ RigModel::Preset read(const juce::var& json, RigModel::Preset p)
     row("before the amp", p.before);
     row("after the amp", p.after);
     readAll(json["effects"], effects(), p.on, p.values);
-    const juce::var amp = json["amp"];
+    const juce::var& amp = json["amp"];
     p.ampOn = static_cast<bool>(amp.getProperty("on", p.ampOn));
     p.amp = find(amps(), amp["type"], p.amp, ampName);
     p.cabinet = find(cabinets(), amp["cabinet"], p.cabinet, itself);

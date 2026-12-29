@@ -13,6 +13,7 @@ void apply(const Rig& rig, engine::Rack& rack)
     const auto pedals = [](const std::vector<EffectId>& ids)
     {
         std::vector<engine::PedalId> out;
+        out.reserve(ids.size());
         for (const EffectId id : ids)
         {
             out.push_back(static_cast<engine::PedalId>(id));
