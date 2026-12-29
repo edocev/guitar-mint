@@ -14,6 +14,8 @@ struct ServerDevice
     std::string description;
     int card = -1;
     bool monitor = false; // records what a playback device plays
+    unsigned channels = 1;
+    std::string channelMap{};
 
     friend bool operator==(const ServerDevice&, const ServerDevice&) = default;
 };

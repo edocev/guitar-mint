@@ -3,10 +3,14 @@
 #include "app/audio/SoundServer.h"
 #include "app/audio/Stream.h"
 #include "engine/GuitarEngine.h"
+#include "engine/MicEngine.h"
 
 #include <catch2/catch_test_macros.hpp>
 #include <chrono>
+#include <fcntl.h>
 #include <filesystem>
+#include <fstream>
+#include <sys/stat.h>
 #include <thread>
 #include <unistd.h>
 
@@ -35,12 +39,13 @@ TEST_CASE("Looking for cards works on any computer, also with none")
 
 TEST_CASE("The sound server's device list is understood")
 {
-    const auto devices = parseDevices("Sink #1\n\tState: SUSPENDED\n\tName: alsa_output.usb\n\tDescription: My card\n"
-                                      "\tProperties:\n\t\talsa.card = \"12\"\n\t\tdevice.class = \"sound\"\n\n"
-                                      "Source #2\n\tName: alsa_output.usb.monitor\n\tDescription: Monitor of My card\n"
-                                      "Source #3\n\tName: bad\n\t\talsa.card = \"x99999999999\"\n");
+    const auto devices =
+        parseDevices("Sink #1\n\tState: SUSPENDED\n\tName: alsa_output.usb\n\tDescription: My card\n"
+                     "\tChannel Map: a,b,c,d\n\tProperties:\n\t\talsa.card = \"12\"\n\t\tdevice.class = \"sound\"\n\n"
+                     "Source #2\n\tName: alsa_output.usb.monitor\n\tDescription: Monitor of My card\n"
+                     "Source #3\n\tName: bad\n\t\talsa.card = \"x99999999999\"\n");
     REQUIRE(devices.size() == 3);
-    CHECK(devices[0] == ServerDevice{"alsa_output.usb", "My card", 12, false});
+    CHECK(devices[0] == ServerDevice{"alsa_output.usb", "My card", 12, false, 4, "a,b,c,d"});
     CHECK(devices[1].monitor);
     CHECK(devices[2].card == -1);
     CHECK(parseDevices("").empty());
@@ -93,9 +98,10 @@ TEST_CASE("The session waits for a card that is not plugged in, and quits quickl
     rig::engine::GuitarEngine engine;
     const auto began = std::chrono::steady_clock::now();
     {
-        Session session(engine, "/nonexistent/rig-test");
+        rig::engine::MicEngine mic;
+        Session session(engine, mic, "/nonexistent/rig-test");
         CHECK(session.status().state == State::off);
-        session.wish({.on = true, .card = "A card nobody has"});
+        session.wish({.mode = Mode::guitar, .card = "A card nobody has"});
         State state = State::off;
         for (int i = 0; i < 100 && state != State::noCard; ++i)
         {
@@ -243,4 +249,105 @@ TEST_CASE("After unplugging, a crash or a silent server, the speakers still come
     CHECK(s.server.sink == "usb");
     nextStart.comeBack();
     CHECK_FALSE(std::filesystem::exists(s.file));
+}
+
+TEST_CASE("The right mic is chosen for calls")
+{
+    const std::vector<Card> cards{{1, "Blue", "hw:1,0", true}, {2, "Laptop", "hw:2,0", false}};
+    const std::vector<ServerDevice> sources{{"webcam", "Webcam", 0, false},
+                                            {"blue.monitor", "x", 1, true},
+                                            {"blue", "Blue", 1, false},
+                                            {"laptop", "Laptop", 2, false},
+                                            {"other_program", "x", -1, false}};
+    CHECK(chooseMic(sources, cards, "")->name == "blue");
+    CHECK(chooseMic(sources, cards, "Laptop")->name == "laptop");
+    CHECK(chooseMic(sources, cards, "Unplugged") == nullptr);
+    CHECK(chooseMic(sources, {cards[1]}, "")->name == "webcam");
+    CHECK(chooseMic({sources[1], sources[4]}, cards, "") == nullptr); // never a loop through ourselves
+}
+
+namespace
+{
+struct FakeMics
+{
+    std::string source = "blue", modules = "1\tmodule-x\t\n";
+    bool works = true, answering = true;
+    std::string operator()(const std::vector<std::string>& a)
+    {
+        if (!answering)
+        {
+            return {};
+        }
+        if (a[0] == "info")
+        {
+            return "Default Source: " + source + "\n";
+        }
+        if (a[0] == "set-default-source")
+        {
+            source = a[1];
+        }
+        if (a[0] == "load-module" && works)
+        {
+            mkfifo(a[3].substr(5).c_str(), 0600);
+            reader = open(a[3].substr(5).c_str(), O_RDONLY | O_NONBLOCK);
+            modules += "31\tmodule-pipe-source\t" + a[2] + "\n";
+            return "31\n";
+        }
+        if (a[0] == "unload-module")
+        {
+            CHECK(a[1] == "31");
+            modules = "1\tmodule-x\t\n";
+        }
+        return a[0] == "list" ? modules : "";
+    }
+    int reader = -1;
+};
+} // namespace
+
+TEST_CASE("The mic for calls appears, carries sound, and leaves everything as it was")
+{
+    const Speakers folder; // only for a place to write
+    const std::string file = folder.file.string();
+    std::filesystem::create_directories(folder.file.parent_path());
+    FakeMics server;
+    const auto ask = [&server](const std::vector<std::string>& a) { return server(a); };
+    {
+        VirtualMic mic(file, file + ".pipe", ask);
+        REQUIRE(mic.open());
+        CHECK(mic.open());
+        CHECK(server.source == VirtualMic::name);
+        mic.write(std::vector<float>{0.0f, 0.5f, -1.0f, 9.0f});
+        std::array<std::int16_t, 8> heard{};
+        CHECK(read(server.reader, heard.data(), sizeof(heard)) == 8);
+        CHECK(heard[1] == 16384);
+        CHECK(heard[2] == -32767);
+        CHECK(heard[3] == 32767);
+        mic.write(std::vector<float>(480000, 0.1f)); // nobody reads: must not wait
+        close(server.reader);
+        mic.write(std::vector<float>(480, 0.1f)); // the server is gone: must not end the program
+    }
+    CHECK(server.source == "blue");
+    CHECK(server.modules.find("31") == std::string::npos);
+    CHECK_FALSE(std::filesystem::exists(file));
+
+    server.works = false;
+    VirtualMic broken(file, file + ".pipe", ask);
+    CHECK_FALSE(broken.open());
+    CHECK(server.source == "blue");
+}
+
+TEST_CASE("After a crash the old mic becomes the default again")
+{
+    const Speakers folder;
+    const std::string file = folder.file.string();
+    std::filesystem::create_directories(folder.file.parent_path());
+    std::ofstream(file) << "blue\n";
+    FakeMics server;
+    server.source = VirtualMic::name;
+    server.modules += std::string("31\tmodule-pipe-source\tsource_name=") + VirtualMic::name + "\n";
+    VirtualMic mic(file, file + ".pipe", [&server](const std::vector<std::string>& a) { return server(a); });
+    mic.repairOldCrash();
+    CHECK(server.source == "blue");
+    CHECK(server.modules.find("31") == std::string::npos);
+    CHECK_FALSE(std::filesystem::exists(file));
 }

@@ -64,11 +64,16 @@ std::vector<ServerDevice> parseDevices(std::string_view text)
         std::string value;
         if (valueOf(line, "Name: ", value))
         {
-            devices.push_back({value, value, -1, value.ends_with(".monitor")});
+            devices.push_back({value, value, -1, value.ends_with(".monitor"), 1, {}});
         }
         else if (!devices.empty() && valueOf(line, "Description: ", value))
         {
             devices.back().description = value;
+        }
+        else if (!devices.empty() && valueOf(line, "Channel Map: ", value))
+        {
+            devices.back().channelMap = value; // "front-left,front-right"
+            devices.back().channels = 1 + static_cast<unsigned>(std::ranges::count(value, ','));
         }
         else if (!devices.empty() && valueOf(line, "alsa.card = ", value))
         {

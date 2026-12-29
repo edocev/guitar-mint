@@ -14,10 +14,11 @@ target_link_libraries(rig_model PRIVATE rig_warnings)
 
 # Sound cards and the desktop's sound server. Also free of JUCE.
 find_package(ALSA REQUIRED)
+find_library(RIG_PULSE pulse REQUIRED)
 find_package(Threads REQUIRED)
-add_library(rig_audio STATIC app/audio/Cards.cpp app/audio/Session.cpp app/audio/SoundServer.cpp app/audio/Stream.cpp app/audio/SystemBus.cpp
-  app/Apply.cpp app/files/Capture.cpp)
-target_link_libraries(rig_audio PUBLIC rig_engine rig_model PRIVATE nam ALSA::ALSA Threads::Threads ${CMAKE_DL_LIBS} rig_warnings)
+add_library(rig_audio STATIC app/audio/Cards.cpp app/audio/MicStream.cpp app/audio/Session.cpp app/audio/SoundServer.cpp app/audio/Stream.cpp app/audio/SystemBus.cpp
+  app/audio/VirtualMic.cpp  app/Apply.cpp app/files/Capture.cpp)
+target_link_libraries(rig_audio PUBLIC rig_engine rig_model PRIVATE nam ALSA::ALSA ${RIG_PULSE} Threads::Threads ${CMAKE_DL_LIBS} rig_warnings)
 
 add_executable(card_check "${PROJECT_SOURCE_DIR}/tools/card-check/main.cpp")
 target_link_libraries(card_check PRIVATE rig_audio rig_warnings)
