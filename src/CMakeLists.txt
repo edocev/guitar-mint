@@ -1,8 +1,8 @@
-add_library(rig_dsp STATIC dsp/core/Sanitise.cpp)
+add_library(rig_dsp STATIC dsp/core/Limiter.cpp dsp/core/SampleFormat.cpp dsp/core/Sanitise.cpp)
 target_include_directories(rig_dsp PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(rig_dsp PRIVATE rig_warnings)
 
-add_library(rig_engine STATIC engine/ActiveChannel.cpp)
+add_library(rig_engine STATIC engine/ActiveChannel.cpp engine/GuitarEngine.cpp)
 target_link_libraries(rig_engine PUBLIC rig_dsp PRIVATE rig_warnings)
 
 # Settings, presets and undo. Free of JUCE, so it is tested with sanitizers too.

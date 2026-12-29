@@ -1,7 +1,7 @@
 include(Catch)
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 
-add_executable(rig_tests unit/SanitiseTest.cpp unit/ActiveChannelTest.cpp unit/RigModelTest.cpp)
+add_executable(rig_tests unit/SanitiseTest.cpp unit/CoreTest.cpp unit/ActiveChannelTest.cpp unit/RigModelTest.cpp)
 target_link_libraries(rig_tests PRIVATE rig_engine rig_model rig_warnings Catch2::Catch2WithMain)
 catch_discover_tests(rig_tests)
 
