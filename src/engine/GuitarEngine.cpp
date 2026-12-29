@@ -29,8 +29,14 @@ void GuitarEngine::setVolume(float percent) noexcept
     volume_.store(volumeGain(percent), std::memory_order_relaxed);
 }
 
-void GuitarEngine::prepare(double sampleRate, std::size_t /*maxBlock*/)
+void GuitarEngine::prepare(double sampleRate, std::size_t maxBlock)
 {
+    rack_.prepare(sampleRate);
+    tuner_.prepare(sampleRate);
+    left_.fill(0.0f);
+    right_.fill(0.0f);
+    at_ = 0;
+    buffered_ = maxBlock % dsp::tick != 0;
     level_.prepare(sampleRate, 0.03, volume_.load(std::memory_order_relaxed));
     gate_.prepare(sampleRate, 0.02, 0.0f); // always fades in from silence
     limiter_.prepare(sampleRate);
@@ -49,12 +55,44 @@ void GuitarEngine::process(std::span<const float> input, std::span<float> left, 
     const std::size_t frames = std::min({input.size(), left.size(), right.size()});
     float loudestIn = 0.0f;
     float loudestOut = 0.0f;
+    const auto clean = [&](float x) noexcept
+    {
+        const float dry = std::isfinite(x) ? std::clamp(x, -4.0f, 4.0f) : 0.0f;
+        loudestIn = std::max(loudestIn, std::fabs(dry));
+        tuner_.push(dry);
+        return dry;
+    };
+    if (buffered_)
+    {
+        for (std::size_t i = 0; i < frames; ++i)
+        {
+            left[i] = left_[at_];
+            right[i] = right_[at_];
+            left_[at_] = right_[at_] = clean(input[i]);
+            if (++at_ == dsp::tick)
+            {
+                at_ = 0;
+                rack_.process(left_, right_);
+            }
+        }
+    }
+    else
+    {
+        for (std::size_t from = 0; from < frames; from += dsp::tick)
+        {
+            const std::size_t count = std::min(dsp::tick, frames - from);
+            for (std::size_t i = from; i < from + count; ++i)
+            {
+                left[i] = right[i] = clean(input[i]);
+            }
+            rack_.process(left.subspan(from, count), right.subspan(from, count));
+        }
+    }
     for (std::size_t i = 0; i < frames; ++i)
     {
-        const float dry = std::isfinite(input[i]) ? input[i] : 0.0f;
-        loudestIn = std::max(loudestIn, std::fabs(dry));
-        float l = dry * level_.next();
-        float r = l;
+        const float level = level_.next();
+        float l = left[i] * level;
+        float r = right[i] * level;
         limiter_.process(l, r);
         const float gate = gate_.next();
         left[i] = l * gate;

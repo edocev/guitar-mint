@@ -61,8 +61,8 @@ std::array<RigModel::Preset, presetCount> RigModel::factoryPresets()
     return {{
         make({gate, chorus, reverb}, 1, 1, {2, 5, 5, 6.5f, 7}, {{chorus, {0.5f, 3, 2.5f}}, {reverb, {4, 6, 3}}}),
         make({gate, drive, reverb}, 0, 0, {5, 5, 6, 5.5f, 6}, {{drive, {4, 6, 7}}, {reverb, {4.5f, 5, 2.5f}}}),
-        make({gate, drive}, 2, 0, {8.5f, 6.5f, 3.5f, 6.5f, 5}, {{drive, {2, 6.5f, 9}}, {gate, {5.5f, 60}}}),
-        make({gate, chorus, echo, reverb}, 1, 1, {2.5f, 4.5f, 5, 6, 6},
+        make({gate, drive}, 2, 0, {8.5f, 6.5f, 3.5f, 6.5f, 6.5f}, {{drive, {2, 6.5f, 9}}, {gate, {5.5f, 60}}}),
+        make({gate, chorus, echo, reverb}, 1, 1, {2.5f, 4.5f, 5, 6, 7},
              {{chorus, {0.3f, 6, 5}}, {echo, {620, 6, 5.5f}}, {reverb, {9, 4, 6.5f}}}),
         make({gate, wah, reverb}, 1, 1, {3, 4, 6.5f, 7, 6.5f}, {{wah, {7.5f, 7, 9}}, {reverb, {2, 6, 1.5f}}}),
     }};

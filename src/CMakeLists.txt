@@ -1,8 +1,10 @@
-add_library(rig_dsp STATIC dsp/core/Limiter.cpp dsp/core/SampleFormat.cpp dsp/core/Sanitise.cpp)
+add_library(rig_dsp STATIC dsp/core/Limiter.cpp dsp/core/Pitch.cpp dsp/core/SampleFormat.cpp dsp/core/Sanitise.cpp
+  dsp/amp/Amp.cpp dsp/amp/Cabinet.cpp dsp/effects/Dirt.cpp dsp/effects/Dynamics.cpp dsp/effects/Movement.cpp
+  dsp/effects/Space.cpp)
 target_include_directories(rig_dsp PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(rig_dsp PRIVATE rig_warnings)
 
-add_library(rig_engine STATIC engine/ActiveChannel.cpp engine/GuitarEngine.cpp)
+add_library(rig_engine STATIC engine/ActiveChannel.cpp engine/GuitarEngine.cpp engine/Rack.cpp)
 target_link_libraries(rig_engine PUBLIC rig_dsp PRIVATE rig_warnings)
 
 # Settings, presets and undo. Free of JUCE, so it is tested with sanitizers too.
@@ -13,8 +15,16 @@ target_link_libraries(rig_model PRIVATE rig_warnings)
 # Sound cards and the desktop's sound server. Also free of JUCE.
 find_package(ALSA REQUIRED)
 find_package(Threads REQUIRED)
-add_library(rig_audio STATIC app/audio/Cards.cpp app/audio/Session.cpp app/audio/SoundServer.cpp app/audio/Stream.cpp app/audio/SystemBus.cpp)
-target_link_libraries(rig_audio PUBLIC rig_engine PRIVATE ALSA::ALSA Threads::Threads ${CMAKE_DL_LIBS} rig_warnings)
+add_library(rig_audio STATIC app/audio/Cards.cpp app/audio/Session.cpp app/audio/SoundServer.cpp app/audio/Stream.cpp app/audio/SystemBus.cpp
+  app/Apply.cpp)
+target_link_libraries(rig_audio PUBLIC rig_engine rig_model PRIVATE ALSA::ALSA Threads::Threads ${CMAKE_DL_LIBS} rig_warnings)
+
+add_executable(card_check "${PROJECT_SOURCE_DIR}/tools/card-check/main.cpp")
+target_link_libraries(card_check PRIVATE rig_audio rig_warnings)
+
+add_executable(render "${PROJECT_SOURCE_DIR}/tools/render/main.cpp")
+target_include_directories(render PRIVATE "${PROJECT_SOURCE_DIR}/tests/audio")
+target_link_libraries(render PRIVATE rig_audio rig_warnings)
 
 if(NOT RIG_BUILD_APP)
   return()
@@ -46,6 +56,3 @@ target_link_libraries(rig_ui PUBLIC rig_app PRIVATE rig_fonts rig_warnings)
 juce_add_gui_app(guitar_rig PRODUCT_NAME "${RIG_PRODUCT_NAME}")
 target_sources(guitar_rig PRIVATE ui/Main.cpp)
 target_link_libraries(guitar_rig PRIVATE rig_ui rig_warnings)
-
-add_executable(card_check "${PROJECT_SOURCE_DIR}/tools/card-check/main.cpp")
-target_link_libraries(card_check PRIVATE rig_audio rig_warnings)

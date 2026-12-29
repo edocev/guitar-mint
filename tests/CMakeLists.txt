@@ -2,7 +2,8 @@ include(Catch)
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 
 add_executable(rig_tests unit/SanitiseTest.cpp unit/CoreTest.cpp unit/ActiveChannelTest.cpp unit/RigModelTest.cpp
-  unit/AudioTest.cpp)
+  unit/AudioTest.cpp audio/EffectsTest.cpp audio/AmpTest.cpp audio/PitchTest.cpp audio/RackTest.cpp)
+target_include_directories(rig_tests PRIVATE audio)
 target_link_libraries(rig_tests PRIVATE rig_audio rig_model rig_warnings Catch2::Catch2WithMain)
 catch_discover_tests(rig_tests)
 

@@ -451,7 +451,7 @@ int main(int argc, char* argv[])
 
 TEST_CASE("Meters follow their printed scale")
 {
-    const auto peak = [](float db) { return juce::Decibels::decibelsToGain(db); };
+    const auto peak = [](float db) { return std::pow(10.0f, db / 20.0f); };
     const auto near = [](float a, float b) { return std::abs(a - b) < 0.002f; };
     CHECK(meterLevel(0.0f) == 0.0f);
     CHECK(near(meterLevel(peak(-30)), 0.2f));
