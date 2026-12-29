@@ -384,7 +384,7 @@ TEST_CASE("It is known whether a call is listening")
 {
     std::string outputs = "14\t9\t62\tmodule-x\tfloat32le\n";
     const auto server = [&outputs](const std::vector<std::string>& a) -> std::string
-    { return a.back() == "sources" ? "9\tblue\tx\n15\tguitar_and_mic\tx\n" : outputs; };
+    { return a.back() == "sources" ? "9\tblue\tx\n15\tguitar_mint\tx\n" : outputs; };
     CHECK_FALSE(VirtualMic::inUse(server));
     outputs += "20\t15\t70\tmodule-x\ts16le\n";
     CHECK(VirtualMic::inUse(server));

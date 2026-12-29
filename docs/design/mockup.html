@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Guitar and Mic: design mockup 6</title>
+<title>Guitar Mint: design mockup 6</title>
 <style>
 @font-face { font-family: Sofia; src: url(../../assets/fonts/SofiaSans.ttf); font-weight: 1 1000; }
 @font-face { font-family: SofiaCond; src: url(../../assets/fonts/SofiaSansCondensed.ttf); font-weight: 1 1000; }
@@ -323,7 +323,7 @@ function tuner() {
 }
 function settings() {
   const o = (a, v) => a.map(x => `<option ${x === v ? 'selected' : ''}>${x}</option>`).join('');
-  const s = el(`<section class="settings"><h1>Settings</h1><div class="row"><label for="sd">Audio interface</label><select id="sd">${o(['MiniFuse 1', 'Scarlett 2i2', 'UMC22', 'Built-in audio'], st.dev)}</select></div><div class="row"><label for="si">Input</label><select id="si">${o(['Input 1', 'Input 2'])}</select></div><div class="row"><label for="sl">Response</label><select id="sl">${o(['Fastest', 'Balanced', 'Safest'], st.lat)}</select></div><div class="row"><label for="sr">Sample rate</label><select id="sr">${o(['44.1 kHz', '48 kHz', '96 kHz'], '48 kHz')}</select></div><div class="row"><label for="sm">Foot controller</label><select id="sm">${o(['None connected', 'Any MIDI controller'])}</select></div><div class="row"><span>Microphone name in call apps</span><span>Guitar and Mic</span></div><div class="row"><span>Start with the computer</span></div></section>`);
+  const s = el(`<section class="settings"><h1>Settings</h1><div class="row"><label for="sd">Audio interface</label><select id="sd">${o(['MiniFuse 1', 'Scarlett 2i2', 'UMC22', 'Built-in audio'], st.dev)}</select></div><div class="row"><label for="si">Input</label><select id="si">${o(['Input 1', 'Input 2'])}</select></div><div class="row"><label for="sl">Response</label><select id="sl">${o(['Fastest', 'Balanced', 'Safest'], st.lat)}</select></div><div class="row"><label for="sr">Sample rate</label><select id="sr">${o(['44.1 kHz', '48 kHz', '96 kHz'], '48 kHz')}</select></div><div class="row"><label for="sm">Foot controller</label><select id="sm">${o(['None connected', 'Any MIDI controller'])}</select></div><div class="row"><span>Microphone name in call apps</span><span>Guitar Mint</span></div><div class="row"><span>Start with the computer</span></div></section>`);
   s.lastChild.append(sw('sw', st.auto, 'Start with the computer', () => { st.auto = !st.auto; draw(); })); $('#sd', s).onchange = e => { st.dev = e.target.value; if (st.state === 'gone') st.state = 'ok'; draw(); }; $('#sl', s).onchange = e => { st.lat = e.target.value; draw(); }; return s;
 }
 function draw() {

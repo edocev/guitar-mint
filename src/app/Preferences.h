@@ -25,6 +25,6 @@ struct Preferences
     friend bool operator==(const Preferences&, const Preferences&) = default;
 };
 
-/// ~/.config/guitar-and-mic, or the folder in RIG_CONFIG.
+/// ~/.config/guitar-mint, or the folder in RIG_CONFIG.
 [[nodiscard]] juce::File configFolder();
 } // namespace rig::app

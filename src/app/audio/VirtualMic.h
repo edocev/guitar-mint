@@ -13,7 +13,7 @@ class VirtualMic
 {
 public:
     using Server = StandInSpeakers::Server;
-    static constexpr const char* name = "guitar_and_mic";
+    static constexpr const char* name = "guitar_mint";
     static constexpr const char* description = "Processed mic";
 
     VirtualMic(std::string memoryFile, std::string pipe, Server server = pactl);

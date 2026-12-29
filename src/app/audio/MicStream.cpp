@@ -50,7 +50,7 @@ bool MicStream::start(const ServerDevice& source, unsigned input, bool hear, eng
     processor.prepare(rate, block);
 
     loop_ = pa_threaded_mainloop_new();
-    context_ = pa_context_new(pa_threaded_mainloop_get_api(loop_), "Guitar and Mic");
+    context_ = pa_context_new(pa_threaded_mainloop_get_api(loop_), "Guitar Mint");
     pa_context_set_state_callback(context_, contextChanged, this);
     running_.store(true);
     if (pa_context_connect(context_, nullptr, PA_CONTEXT_NOAUTOSPAWN, nullptr) < 0 ||

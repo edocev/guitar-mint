@@ -7,7 +7,7 @@ namespace rig::app
 juce::File Autostart::standardFile()
 {
     return juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
-        .getChildFile("autostart/guitar-and-mic.desktop");
+        .getChildFile("autostart/guitar-mint.desktop");
 }
 
 bool Autostart::set(bool on, const juce::File& program) const

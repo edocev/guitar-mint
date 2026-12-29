@@ -56,6 +56,6 @@ add_library(rig_ui STATIC ui/Look.cpp ui/Controls.cpp ui/PedalBoard.cpp ui/MicDe
 target_link_libraries(rig_ui PUBLIC rig_app PRIVATE rig_fonts rig_warnings)
 
 # The executable is the outermost layer: ui, plus the entry point.
-juce_add_gui_app(guitar_rig PRODUCT_NAME "${RIG_PRODUCT_NAME}")
-target_sources(guitar_rig PRIVATE ui/Main.cpp)
-target_link_libraries(guitar_rig PRIVATE rig_ui rig_warnings)
+juce_add_gui_app(guitar_mint PRODUCT_NAME "${RIG_PRODUCT_NAME}")
+target_sources(guitar_mint PRIVATE ui/Main.cpp)
+target_link_libraries(guitar_mint PRIVATE rig_ui rig_warnings)

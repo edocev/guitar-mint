@@ -302,6 +302,7 @@ TEST_CASE("Controls and meters can be used while the audio thread runs")
     engine::GuitarEngine engine;
     engine.prepare(48000.0, 9600);
     std::atomic<bool> go{true};
+    std::atomic<bool> started{false};
     std::thread audio(
         [&]
         {
@@ -311,8 +312,13 @@ TEST_CASE("Controls and meters can be used while the audio thread runs")
             while (go.load())
             {
                 engine.process(input, l, r);
+                started.store(true);
             }
         });
+    while (!started.load()) // a busy computer may start the thread late
+    {
+        std::this_thread::yield();
+    }
     float seen = 0.0f;
     for (int i = 0; i < 20000; ++i)
     {

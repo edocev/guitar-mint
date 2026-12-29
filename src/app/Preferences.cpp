@@ -49,8 +49,8 @@ bool Preferences::save(const juce::File& file) const
 juce::File configFolder()
 {
     const juce::String chosen = juce::SystemStats::getEnvironmentVariable("RIG_CONFIG", {});
-    return chosen.isNotEmpty() ? juce::File(chosen)
-                               : juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
-                                     .getChildFile("guitar-and-mic");
+    return chosen.isNotEmpty()
+               ? juce::File(chosen)
+               : juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory).getChildFile("guitar-mint");
 }
 } // namespace rig::app

@@ -1,8 +1,8 @@
 cmake_minimum_required(VERSION 3.25)
-project(guitar-rig VERSION 0.1.0 LANGUAGES C CXX)
+project(guitar-mint VERSION 0.1.0 LANGUAGES C CXX)
 
-# The only place the user-visible name is set. The final name is still to be chosen.
-set(RIG_PRODUCT_NAME "Guitar and Mic")
+# The only place the user-visible name is set.
+set(RIG_PRODUCT_NAME "Guitar Mint")
 
 option(RIG_BUILD_APP "Build the JUCE application" ON)
 set(RIG_SANITIZE "" CACHE STRING "Value for -fsanitize=, e.g. address,undefined or realtime")

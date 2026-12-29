@@ -1,4 +1,4 @@
-# Guitar effects and mic controller
+# Guitar Mint
 
 A Linux app that turns an audio interface into a guitar pedalboard, or into a clean microphone for calls.
 

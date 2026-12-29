@@ -11,7 +11,7 @@ Stop for approval after each phase.
 - [x] **5. Mic channel:** virtual mic, eight sections, mute, hear myself, Guitar/Mic switch
 - [x] **6. Presets and interface:** saved sounds, undo, panel icon, start with the computer
 - [ ] **7. Listening and long runs:** [checklist](LISTENING.md), 30 minutes of playing
-- [ ] **8. Publish:** public name, repository, first CI run
+- [ ] **8. Publish:** repository, first CI run
 
 ## Later
 - Foot controller over MIDI

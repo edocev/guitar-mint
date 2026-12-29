@@ -1,4 +1,4 @@
-# Guitar effects and mic controller
+# Guitar Mint: guitar effects and mic controller
 
 Real-time audio app for Linux: a guitar pedal chain and a processed mic for calls, one live at a time.
 C++20, JUCE 9.0.7, CMake, Catch2. Licence: AGPLv3. This repository is meant to be public.

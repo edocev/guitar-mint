@@ -8,7 +8,7 @@ cabinets, own captures and speaker recordings, tuner, saved presets, panel icon,
 **Nobody has listened to it yet.** Everything below is measured, not heard.
 
 - `src/app/Sound` joins the window, the settings on disk and the engines. `src/app/audio/Session` owns the sound card.
-- Files: `~/.config/guitar-and-mic/settings.json` and `sounds.json`. `RIG_CONFIG=<folder>` uses another folder.
+- Files: `~/.config/guitar-mint/settings.json` and `sounds.json`. `RIG_CONFIG=<folder>` uses another folder.
 - `scripts/install.sh` puts the app in the user's menu.
 - `tools/card-check` streams silence through the real card. `tools/render <folder>` measures presets and writes WAV files.
 
@@ -30,9 +30,8 @@ cabinets, own captures and speaker recordings, tuner, saved presets, panel icon,
 ## Next step
 1. The listening checklist, and fixing what it finds.
 2. 30 minutes of playing without a dropout.
-3. Then the earlier prototype app can go. Not before.
-4. Before publishing: choose the public name (`RIG_PRODUCT_NAME` in `CMakeLists.txt`). Avoid "Guitar Rig", an existing
-   commercial product.
+3. Publishing, once approved. The name is Guitar Mint (`RIG_PRODUCT_NAME` in `CMakeLists.txt`). Whether anyone else
+   uses that name has not been checked.
 
 ## Known issues
 - After a crash, calls hear silence until the app starts again. See ADR 0006.

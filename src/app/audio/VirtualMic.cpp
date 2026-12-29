@@ -116,7 +116,7 @@ void VirtualMic::close()
 
 bool VirtualMic::inUse(const Server& server)
 {
-    // "15 guitar_and_mic module..." and then "outputs: number, source number, ..."
+    // "15 guitar_mint module..." and then "outputs: number, source number, ..."
     const auto lines = [&server](const char* what)
     {
         std::istringstream all(server({"list", "short", what}));

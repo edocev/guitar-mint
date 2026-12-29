@@ -16,7 +16,7 @@ if(RIG_BUILD_APP)
   add_executable(rig_ui_tests ui/InterfaceTest.cpp)
   target_link_libraries(rig_ui_tests PRIVATE rig_ui rig_warnings Catch2::Catch2)
   catch_discover_tests(rig_ui_tests PROPERTIES LABELS gui TIMEOUT 60)
-  add_test(NAME app-opens COMMAND guitar_rig --smoke-test)
+  add_test(NAME app-opens COMMAND guitar_mint --smoke-test)
   set_tests_properties(app-opens PROPERTIES TIMEOUT 20 LABELS gui)
 endif()
 

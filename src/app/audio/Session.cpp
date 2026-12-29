@@ -15,7 +15,7 @@ namespace
 std::string pipePath()
 {
     const char* folder = std::getenv("XDG_RUNTIME_DIR"); // NOLINT(concurrency-mt-unsafe): nobody changes it
-    return (folder != nullptr ? std::string(folder) : "/tmp") + "/guitar-and-mic-" + std::to_string(getuid());
+    return (folder != nullptr ? std::string(folder) : "/tmp") + "/guitar-mint-" + std::to_string(getuid());
 }
 } // namespace
 
