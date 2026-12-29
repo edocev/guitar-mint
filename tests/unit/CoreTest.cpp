@@ -191,7 +191,7 @@ TEST_CASE("A short buffer or a missing channel gives silence, not a crash")
 TEST_CASE("The engine is silent until it is unmuted")
 {
     engine::GuitarEngine engine;
-    engine.prepare(48000.0);
+    engine.prepare(48000.0, 9600);
     const std::vector<float> input = sine(48000, 220, 0.5f, 4800);
     CHECK(peak(run(engine, input, 128).left) == 0.0f);
     CHECK(engine.silent());
@@ -205,7 +205,7 @@ TEST_CASE("At 50% the guitar passes through unchanged")
     engine::GuitarEngine engine;
     engine.setVolume(50.0f);
     engine.setMuted(false);
-    engine.prepare(rate);
+    engine.prepare(rate, 9600);
     const auto frames = static_cast<std::size_t>(rate / 5);
     const std::vector<float> input = sine(rate, 440, 0.5f, frames);
     const Stereo out = run(engine, input, 64);
@@ -225,7 +225,7 @@ TEST_CASE("The sound does not depend on the block size")
         engine::GuitarEngine engine;
         engine.setVolume(90.0f);
         engine.setMuted(false);
-        engine.prepare(48000.0);
+        engine.prepare(48000.0, 9600);
         return run(engine, input, block).left;
     };
     const std::vector<float> reference = play(1);
@@ -240,7 +240,7 @@ TEST_CASE("Mute, volume and stopping never click")
     engine::GuitarEngine engine;
     engine.setVolume(50.0f);
     engine.setMuted(false);
-    engine.prepare(48000.0);
+    engine.prepare(48000.0, 9600);
     const std::vector<float> steady(4800, 0.5f); // on a constant signal any jump is a click
     std::vector<float> heard = run(engine, steady, 64).left;
     const auto hear = [&]
@@ -270,7 +270,7 @@ TEST_CASE("Full volume into a hot input stays below the ceiling")
     engine::GuitarEngine engine;
     engine.setVolume(100.0f);
     engine.setMuted(false);
-    engine.prepare(48000.0);
+    engine.prepare(48000.0, 9600);
     std::vector<float> input = sine(48000, 110, 1.0f, 48000);
     input[20000] = nan_;
     input[20001] = inf;
@@ -292,7 +292,7 @@ TEST_CASE("Volume maps 0, 50 and 100 percent and ignores nonsense")
 TEST_CASE("An empty block is harmless")
 {
     engine::GuitarEngine engine;
-    engine.prepare(48000.0);
+    engine.prepare(48000.0, 9600);
     engine.process({}, {}, {});
     CHECK(engine.silent());
 }
@@ -300,7 +300,7 @@ TEST_CASE("An empty block is harmless")
 TEST_CASE("Controls and meters can be used while the audio thread runs")
 {
     engine::GuitarEngine engine;
-    engine.prepare(48000.0);
+    engine.prepare(48000.0, 9600);
     std::atomic<bool> go{true};
     std::thread audio(
         [&]

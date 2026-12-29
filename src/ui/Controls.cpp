@@ -32,6 +32,19 @@ void arrow(const juce::Graphics& g, juce::Point<float> centre, float width)
 }
 } // namespace
 
+float meterLevel(float peak) noexcept
+{
+    if (!(peak > 0.01f)) // also catches NaN
+    {
+        return 0.0f;
+    }
+    const float db = 20.0f * std::log10(peak);
+    const float level = db < -10.0f  ? (db + 40.0f) * 0.02f
+                        : db < -3.0f ? 0.6f + (db + 10.0f) * 0.2f / 7.0f
+                                     : 0.8f + (db + 3.0f) * 0.2f / 3.0f;
+    return juce::jlimit(0.0f, 1.0f, level);
+}
+
 bool calm()
 {
     return calmNow;

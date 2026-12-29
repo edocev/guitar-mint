@@ -13,7 +13,7 @@ namespace
 class Stage final : public juce::Component
 {
 public:
-    explicit Stage(bool demo) : view_(demo)
+    Stage(bool demo, app::Sound* sound) : view_(demo, sound)
     {
         addAndMakeVisible(view_);
         setSize(MainView::designWidth, MainView::designHeight);
@@ -33,11 +33,11 @@ private:
 };
 } // namespace
 
-MainWindow::MainWindow(bool demo)
+MainWindow::MainWindow(bool demo, app::Sound* sound)
     : DocumentWindow(app::productName(), juce::Colour(0xff191c1b), DocumentWindow::allButtons)
 {
     setUsingNativeTitleBar(true);
-    setContentOwned(std::make_unique<Stage>(demo).release(), true);
+    setContentOwned(std::make_unique<Stage>(demo, sound).release(), true);
     setResizable(true, false);
     double fit = 1.0;
     if (const auto* display = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay())

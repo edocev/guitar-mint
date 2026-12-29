@@ -1,7 +1,7 @@
 #pragma once
 
 #include "app/RigModel.h"
-#include "engine/ActiveChannel.h"
+#include "app/Sound.h"
 #include "ui/MicDesk.h"
 #include "ui/PedalBoard.h"
 #include "ui/Screens.h"
@@ -33,7 +33,8 @@ public:
         settings
     };
 
-    explicit MainView(bool demo);
+    /// Without sound the controls still work, for tests and --demo.
+    explicit MainView(bool demo, app::Sound* sound = nullptr);
     ~MainView() override;
 
     void showChannel(engine::Channel channel);
@@ -48,6 +49,8 @@ public:
     [[nodiscard]] app::RigModel& model() noexcept { return model_; }
     [[nodiscard]] PedalBoard& board() noexcept { return board_; }
     [[nodiscard]] MicDesk& desk() noexcept { return desk_; }
+    [[nodiscard]] SettingsScreen& settings() noexcept { return settings_; }
+    [[nodiscard]] const juce::String& notice() const noexcept { return notice_; }
     [[nodiscard]] TunerScreen& tuner() noexcept { return tuner_; }
     [[nodiscard]] DropDown& presets() noexcept { return presets_; }
     [[nodiscard]] Key& undoKey() noexcept { return undo_; }
@@ -71,7 +74,12 @@ private:
     void sync(bool animate);
     void refresh();
     void releaseHeldKey();
+    void applyMute();
+    void choose(Setting setting, int index);
+    void showStatus(const app::audio::Status& status);
+    void setNotice(const juce::String& notice);
 
+    app::Sound* sound_ = nullptr;
     app::RigModel model_;
     engine::Channel channel_ = engine::Channel::guitar;
     Screen screen_ = Screen::main;
@@ -79,6 +87,9 @@ private:
     int heldKey_ = 0;
     app::EffectId heldPedal_ = app::EffectId::gate;
     double lastTick_ = 0.0;
+    float untilStatus_ = 0.0f, tooLoud_ = 0.0f;
+    juce::String notice_;
+    std::vector<std::string> cardNames_;
     DemoSignal signal_;
 
     Key guitar_{"Guitar", Key::Style::plain, 22.0f}, mic_{"Mic", Key::Style::plain, 22.0f};

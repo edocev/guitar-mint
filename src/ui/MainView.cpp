@@ -1,5 +1,6 @@
 #include "ui/MainView.h"
 
+#include <algorithm>
 #include <array>
 
 namespace rig::ui
@@ -8,6 +9,9 @@ namespace
 {
 constexpr int contentTop = 92;
 constexpr int footerTop = 722;
+const juce::Rectangle<int> noticeArea(418, footerTop, 370, 120);
+constexpr std::array periods{64U, 128U, 256U};
+constexpr std::array rates{44100U, 48000U, 96000U};
 } // namespace
 
 Levels DemoSignal::next(float seconds, bool guitar)
@@ -47,7 +51,7 @@ void MainView::Volume::paint(juce::Graphics& g)
     g.fillRect(cap.withSizeKeepingCentre(2.0f, 30.0f));
 }
 
-MainView::MainView(bool demo) : demo_(demo)
+MainView::MainView(bool demo, app::Sound* sound) : sound_(sound), demo_(demo)
 {
     setOpaque(true);
     setWantsKeyboardFocus(true);
@@ -71,7 +75,15 @@ MainView::MainView(bool demo) : demo_(demo)
     settingsKey_.onClick = [this] { showScreen(screen_ == Screen::settings ? Screen::main : Screen::settings); };
     mute_.onClick = [this] { setMuted(!muted_); };
     desk_.onMute = [this] { setMuted(!micMuted_); };
-    volume_.onValueChange = [this] { repaint(volume_.getRight(), footerTop, 70, 120); };
+    volume_.onValueChange = [this]
+    {
+        repaint(volume_.getRight(), footerTop, 70, 120);
+        if (sound_ != nullptr)
+        {
+            sound_->setVolume(static_cast<float>(volume_.getValue()));
+        }
+    };
+    settings_.onChoose = [this](Setting setting, int index) { choose(setting, index); };
 
     for (juce::Component* child :
          std::initializer_list<juce::Component*>{&guitar_, &mic_, &presets_, &save_, &undo_, &tunerKey_, &settingsKey_,
@@ -81,6 +93,17 @@ MainView::MainView(bool demo) : demo_(demo)
     }
     model_.onChange = [this] { sync(true); };
     setSize(designWidth, designHeight);
+    if (sound_ != nullptr)
+    {
+        volume_.setValue(sound_->preferences().volume, juce::dontSendNotification);
+        muted_ = sound_->firstStart();
+        sound_->play(channel_);
+        showStatus(sound_->status());
+    }
+    else
+    {
+        setNotice(demo_ ? "Demo, no sound" : "Sound is off");
+    }
     sync(false);
     refresh();
     startTimerHz(60);
@@ -120,12 +143,26 @@ void MainView::refresh()
     mute_.setButtonText(muted_ ? "Unmute" : "Mute");
     mute_.setTitle(muted_ ? "Unmute" : "Mute");
     desk_.setMuted(micMuted_);
+    applyMute();
+}
+
+void MainView::applyMute()
+{
+    if (sound_ != nullptr)
+    {
+        sound_->setMuted(muted_ || screen_ == Screen::tuner);
+    }
 }
 
 void MainView::showChannel(engine::Channel channel)
 {
     channel_ = channel;
     screen_ = Screen::main;
+    if (sound_ != nullptr)
+    {
+        sound_->play(channel);
+        untilStatus_ = 0.0f;
+    }
     refresh();
 }
 
@@ -141,6 +178,134 @@ void MainView::setMuted(bool muted)
     refresh();
 }
 
+void MainView::setNotice(const juce::String& notice)
+{
+    if (notice != notice_)
+    {
+        notice_ = notice;
+        repaint(noticeArea);
+    }
+}
+
+void MainView::choose(Setting setting, int index)
+{
+    if (sound_ == nullptr || index < 0)
+    {
+        return;
+    }
+    const auto i = static_cast<std::size_t>(index);
+    app::Preferences p = sound_->preferences();
+    if (setting == Setting::card && i < cardNames_.size())
+    {
+        p.input = cardNames_[i] == p.card ? p.input : 0;
+        p.card = cardNames_[i];
+    }
+    else if (setting == Setting::input)
+    {
+        p.input = static_cast<unsigned>(index);
+    }
+    else if (setting == Setting::response)
+    {
+        p.period = periods.at(i);
+    }
+    else if (setting == Setting::rate)
+    {
+        p.rate = rates.at(i);
+    }
+    sound_->change(p);
+    untilStatus_ = 0.0f;
+}
+
+void MainView::showStatus(const app::audio::Status& status)
+{
+    using enum app::audio::State;
+    const app::Preferences& p = sound_->preferences();
+    const juce::String card = text(status.card.name);
+    const bool guitar = channel_ == engine::Channel::guitar;
+
+    juce::String notice;
+    switch (status.state)
+    {
+    case off:
+        break;
+    case starting:
+        notice = "Connecting to " + card;
+        break;
+    case running:
+        notice = card + ", " + juce::String(status.format.delayMs, 1) + " ms";
+        if (status.dropouts > 0)
+        {
+            notice << "\n" << status.dropouts << (status.dropouts == 1 ? " dropout" : " dropouts");
+        }
+        break;
+    case noCard:
+        notice = card.isEmpty() ? juce::String("Plug in an audio interface") : "Plug in " + card;
+        break;
+    case busy:
+        notice = "Another program is using " + card;
+        break;
+    case failed:
+        notice = card + " did not start. Try another sample rate or response in Settings.";
+        break;
+    }
+    if (guitar && status.state == running)
+    {
+        if (tooLoud_ > 0.0f)
+        {
+            notice = "Too loud. Turn down the gain on " + card + ".";
+        }
+        else if (!status.card.usb) // its own microphone and speakers sit next to each other
+        {
+            notice << "\nUse headphones, or the speakers may howl.";
+        }
+        else if (muted_ && sound_->firstStart())
+        {
+            notice << "\nMuted for the first start";
+        }
+    }
+    setNotice(notice);
+
+    if (!settings_.isVisible())
+    {
+        return;
+    }
+    juce::StringArray names;
+    cardNames_.clear();
+    for (const app::audio::Card& found : status.cards)
+    {
+        names.add(text(found.name));
+        cardNames_.push_back(found.name);
+    }
+    const std::string& chosen = p.card.empty() ? status.card.name : p.card;
+    if (!chosen.empty() && std::ranges::find(cardNames_, chosen) == cardNames_.end())
+    {
+        names.add(text(chosen) + " (not plugged in)");
+        cardNames_.push_back(chosen);
+    }
+    if (names.isEmpty())
+    {
+        settings_.showOff(Setting::card, "None found");
+    }
+    else
+    {
+        settings_.show(Setting::card, names,
+                       static_cast<int>(std::ranges::find(cardNames_, chosen) - cardNames_.begin()));
+    }
+    juce::StringArray inputs;
+    for (unsigned i = 0; i < juce::jmax(status.format.inputs, p.input + 1); ++i)
+    {
+        inputs.add("Input " + juce::String(i + 1));
+    }
+    settings_.show(Setting::input, inputs, static_cast<int>(p.input));
+    settings_.show(Setting::response, {"Fastest", "Balanced", "Safest"},
+                   static_cast<int>(std::ranges::find(periods, p.period) - periods.begin()));
+    settings_.show(Setting::rate, {"44.1 kHz", "48 kHz", "96 kHz"},
+                   static_cast<int>(std::ranges::find(rates, p.rate) - rates.begin()));
+    settings_.setNote(status.state == running && !status.realtime
+                          ? "This system gives the sound no priority, so it may crackle. Choose Safest."
+                          : juce::String());
+}
+
 void MainView::timerCallback()
 {
     const double now = juce::Time::getMillisecondCounterHiRes();
@@ -152,9 +317,25 @@ void MainView::timerCallback()
 void MainView::tick(float seconds)
 {
     const bool guitar = channel_ == engine::Channel::guitar;
-    Levels levels = demo_ ? signal_.next(seconds, guitar) : Levels{};
-    const bool silent = (guitar ? muted_ : micMuted_) || screen_ == Screen::tuner;
-    levels.out = silent ? 0.0f : levels.out * (0.45f + static_cast<float>(volume_.getValue()) / 180.0f);
+    Levels levels;
+    if (demo_)
+    {
+        levels = signal_.next(seconds, guitar);
+        const bool silent = (guitar ? muted_ : micMuted_) || screen_ == Screen::tuner;
+        levels.out = silent ? 0.0f : levels.out * (0.45f + static_cast<float>(volume_.getValue()) / 180.0f);
+    }
+    else if (sound_ != nullptr)
+    {
+        const float peak = sound_->takeInputPeak();
+        tooLoud_ = peak >= 0.99f ? 3.0f : tooLoud_ - seconds;
+        untilStatus_ -= seconds;
+        if (untilStatus_ <= 0.0f)
+        {
+            untilStatus_ = 0.2f;
+            showStatus(sound_->status());
+        }
+        levels = {meterLevel(peak), meterLevel(sound_->takeOutputPeak()), true};
+    }
     in_.show(levels.in, seconds);
     out_.show(levels.out, seconds);
     if (board_.isVisible())
@@ -285,8 +466,7 @@ void MainView::paint(juce::Graphics& g)
         });
     g.setColour(colour::onBoard);
     g.setFont(font(Face::normal, 500, 16));
-    g.drawText(demo_ ? "Demo, no sound" : "No sound yet", 418, footerTop, 300, 120, juce::Justification::centredLeft,
-               false);
+    g.drawFittedText(notice_, noticeArea, juce::Justification::centredLeft, 3, 1.0f);
     g.drawText("Volume", 800, footerTop, 90, 120, juce::Justification::centredRight, false);
     g.drawText(volume_.getTextFromValue(volume_.getValue()), volume_.getRight() + 6, footerTop, 60, 120,
                juce::Justification::centredLeft, false);

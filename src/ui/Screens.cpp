@@ -117,24 +117,58 @@ void TunerScreen::paint(juce::Graphics& g)
 
 SettingsScreen::SettingsScreen()
 {
-    const auto row = [this](const char* label, std::initializer_list<const char*> choices)
+    for (const char* label :
+         {"Audio interface", "Input", "Response", "Sample rate", "Foot controller", "Start with the computer"})
     {
         auto choice = std::make_unique<DropDown>(label, DropDown::Style::display, 16.0f);
-        for (const char* name : choices)
+        const auto setting = static_cast<Setting>(rows_.size());
+        choice->onChange = [this, setting, box = choice.get()]
         {
-            choice->addItem(name, choice->getNumItems() + 1);
-        }
-        choice->setSelectedId(1, juce::dontSendNotification);
-        choice->setEnabled(false); // enabled one by one as the engine arrives
+            if (onChoose)
+            {
+                onChoose(setting, box->getSelectedId() - 1);
+            }
+        };
         addAndMakeVisible(*choice);
         rows_.push_back({label, std::move(choice)});
-    };
-    row("Audio interface", {"Not connected"});
-    row("Input", {"Input 1"});
-    row("Response", {"Balanced"});
-    row("Sample rate", {"48 kHz"});
-    row("Foot controller", {"None connected"});
-    row("Start with the computer", {"Off"});
+        showOff(setting, {});
+    }
+}
+
+void SettingsScreen::show(Setting setting, const juce::StringArray& choices, int selected)
+{
+    DropDown& box = row(setting);
+    juce::StringArray now;
+    for (int i = 0; i < box.getNumItems(); ++i)
+    {
+        now.add(box.getItemText(i));
+    }
+    if (now != choices) // leaves an open menu alone when nothing changed
+    {
+        box.clear(juce::dontSendNotification);
+        box.addItemList(choices, 1);
+    }
+    box.setSelectedId(selected + 1, juce::dontSendNotification);
+    box.setEnabled(true);
+}
+
+void SettingsScreen::showOff(Setting setting, const juce::String& text)
+{
+    if (!row(setting).isEnabled() && row(setting).getText() == text)
+    {
+        return;
+    }
+    show(setting, {text.isEmpty() ? juce::String("Not available") : text}, 0);
+    row(setting).setEnabled(false);
+}
+
+void SettingsScreen::setNote(const juce::String& note)
+{
+    if (note != note_)
+    {
+        note_ = note;
+        repaint();
+    }
 }
 
 void SettingsScreen::resized()
@@ -160,7 +194,6 @@ void SettingsScreen::paint(juce::Graphics& g)
         g.drawText(rows_[i].label, 26, y, 400, 66, juce::Justification::centredLeft, false);
     }
     g.setFont(font(Face::normal, 500, 16));
-    g.drawText("These start working once sound is connected.", 26, 92 + 66 * 6 + 8, 760, 30,
-               juce::Justification::centredLeft, false);
+    g.drawText(note_, 26, 92 + 66 * 6 + 8, 760, 30, juce::Justification::centredLeft, false);
 }
 } // namespace rig::ui

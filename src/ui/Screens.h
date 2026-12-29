@@ -26,10 +26,28 @@ private:
     Picture display_, glass_;
 };
 
+enum class Setting : std::uint8_t
+{
+    card,
+    input,
+    response,
+    rate,
+    footController,
+    startup
+};
+
 class SettingsScreen final : public juce::Component
 {
 public:
     SettingsScreen();
+    /// No choices leaves the row switched off, showing the text given as the only choice.
+    void show(Setting setting, const juce::StringArray& choices, int selected);
+    void showOff(Setting setting, const juce::String& text);
+    void setNote(const juce::String& note);
+    [[nodiscard]] DropDown& row(Setting setting) { return *rows_.at(static_cast<std::size_t>(setting)).choice; }
+
+    std::function<void(Setting, int)> onChoose;
+
     void paint(juce::Graphics& g) override;
     void resized() override;
 
@@ -40,5 +58,6 @@ private:
         std::unique_ptr<DropDown> choice;
     };
     std::vector<Row> rows_;
+    juce::String note_;
 };
 } // namespace rig::ui

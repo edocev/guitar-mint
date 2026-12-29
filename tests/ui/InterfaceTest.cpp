@@ -3,6 +3,7 @@
 #include <catch2/catch_session.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <iostream>
+#include <limits>
 
 using namespace rig;
 using namespace rig::ui;
@@ -446,4 +447,55 @@ int main(int argc, char* argv[])
     juce::LookAndFeel::setDefaultLookAndFeel(nullptr);
     juce::Logger::setCurrentLogger(nullptr);
     return result != 0 ? result : (log.failures > 0 ? 1 : 0);
+}
+
+TEST_CASE("Meters follow their printed scale")
+{
+    const auto peak = [](float db) { return juce::Decibels::decibelsToGain(db); };
+    const auto near = [](float a, float b) { return std::abs(a - b) < 0.002f; };
+    CHECK(meterLevel(0.0f) == 0.0f);
+    CHECK(near(meterLevel(peak(-30)), 0.2f));
+    CHECK(near(meterLevel(peak(-20)), 0.4f));
+    CHECK(near(meterLevel(peak(-10)), 0.6f));
+    CHECK(near(meterLevel(peak(-3)), 0.8f));
+    CHECK(near(meterLevel(1.0f), 1.0f));
+    CHECK(meterLevel(50.0f) == 1.0f);
+    CHECK(meterLevel(std::numeric_limits<float>::quiet_NaN()) == 0.0f);
+}
+
+TEST_CASE("Settings report choices and keep an open list steady")
+{
+    SettingsScreen screen;
+    int chosen = -1;
+    screen.onChoose = [&chosen](Setting setting, int index)
+    {
+        CHECK(setting == Setting::rate);
+        chosen = index;
+    };
+    CHECK_FALSE(screen.row(Setting::rate).isEnabled());
+    screen.show(Setting::rate, {"44.1 kHz", "48 kHz"}, 1);
+    CHECK(screen.row(Setting::rate).isEnabled());
+    CHECK(chosen == -1); // showing is not choosing
+    screen.row(Setting::rate).setSelectedId(1, juce::sendNotificationSync);
+    CHECK(chosen == 0);
+    screen.showOff(Setting::rate, "None");
+    CHECK_FALSE(screen.row(Setting::rate).isEnabled());
+    CHECK(screen.row(Setting::rate).getText() == "None");
+}
+
+TEST_CASE("Preferences survive saving, and a damaged file gives the defaults")
+{
+    const juce::TemporaryFile temporary(".json");
+    const juce::File file = temporary.getFile();
+    CHECK(app::Preferences::load(file) == app::Preferences{});
+    const app::Preferences mine{"Card \"1\"", 1, 64, 96000, 42.0f, true};
+    REQUIRE(mine.save(file));
+    CHECK(app::Preferences::load(file) == mine);
+    file.replaceWithText("{ \"period\": 7, \"rate\": -1, \"volume\": 900, \"input\": \"x\"");
+    CHECK(app::Preferences::load(file) == app::Preferences{});
+    file.replaceWithText("{ \"period\": 7, \"rate\": -1, \"volume\": 900 }");
+    const app::Preferences repaired = app::Preferences::load(file);
+    CHECK(repaired.period == 128);
+    CHECK(repaired.rate == 48000);
+    CHECK(repaired.volume == 100.0f);
 }

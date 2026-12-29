@@ -12,6 +12,9 @@ struct Levels
     bool live = false;
 };
 
+/// Where a peak sits on the meters: 40 dB below full scale to full scale, with more room near the top.
+[[nodiscard]] float meterLevel(float peak) noexcept;
+
 /// No animation when the desktop asks for less movement.
 [[nodiscard]] bool calm();
 void setCalm(bool shouldBeCalm);

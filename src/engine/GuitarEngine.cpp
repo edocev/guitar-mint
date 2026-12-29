@@ -29,7 +29,7 @@ void GuitarEngine::setVolume(float percent) noexcept
     volume_.store(volumeGain(percent), std::memory_order_relaxed);
 }
 
-void GuitarEngine::prepare(double sampleRate) noexcept
+void GuitarEngine::prepare(double sampleRate, std::size_t /*maxBlock*/)
 {
     level_.prepare(sampleRate, 0.03, volume_.load(std::memory_order_relaxed));
     gate_.prepare(sampleRate, 0.02, 0.0f); // always fades in from silence

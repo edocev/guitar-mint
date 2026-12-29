@@ -2,6 +2,7 @@
 
 #include "dsp/core/Limiter.h"
 #include "dsp/core/Ramp.h"
+#include "engine/Processor.h"
 
 #include <atomic>
 #include <cstdint>
@@ -11,23 +12,25 @@ namespace rig::engine
 {
 /// Input -> volume -> limiter -> mute -> output, with meters. Effects slot in before the volume later.
 /// prepare() runs before the audio thread starts. The setters and meters are safe from any thread.
-class GuitarEngine
+class GuitarEngine final : public Processor
 {
 public:
-    void prepare(double sampleRate) noexcept;
+    void prepare(double sampleRate, std::size_t maxBlock) override;
 
     void setVolume(float percent) noexcept; // 0 to 100
     void setMuted(bool muted) noexcept { muted_.store(muted, std::memory_order_relaxed); }
-    /// Fades out so the device can stop without a click. silent() tells when it is done.
-    void setStopping(bool stopping) noexcept { stopping_.store(stopping, std::memory_order_relaxed); }
-    [[nodiscard]] bool silent() const noexcept { return silent_.load(std::memory_order_acquire); }
+    void setStopping(bool stopping) noexcept override { stopping_.store(stopping, std::memory_order_relaxed); }
+    [[nodiscard]] bool silent() const noexcept RIG_NONBLOCKING override
+    {
+        return silent_.load(std::memory_order_acquire);
+    }
 
     /// The loudest sample since the last call.
     float takeInputPeak() noexcept { return inputPeak_.exchange(0.0f, std::memory_order_relaxed); }
     float takeOutputPeak() noexcept { return outputPeak_.exchange(0.0f, std::memory_order_relaxed); }
 
-    /// All three have the same size.
-    void process(std::span<const float> input, std::span<float> left, std::span<float> right) noexcept RIG_NONBLOCKING;
+    void process(std::span<const float> input, std::span<float> left, std::span<float> right) noexcept
+        RIG_NONBLOCKING override;
 
     /// 50% is unchanged, 100% is +12 dB, 0% is silence.
     [[nodiscard]] static float volumeGain(float percent) noexcept;

@@ -10,6 +10,12 @@ add_library(rig_model STATIC app/Catalogue.cpp app/RigModel.cpp)
 target_include_directories(rig_model PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(rig_model PRIVATE rig_warnings)
 
+# Sound cards and the desktop's sound server. Also free of JUCE.
+find_package(ALSA REQUIRED)
+find_package(Threads REQUIRED)
+add_library(rig_audio STATIC app/audio/Cards.cpp app/audio/Session.cpp app/audio/SoundServer.cpp app/audio/Stream.cpp app/audio/SystemBus.cpp)
+target_link_libraries(rig_audio PUBLIC rig_engine PRIVATE ALSA::ALSA Threads::Threads ${CMAKE_DL_LIBS} rig_warnings)
+
 if(NOT RIG_BUILD_APP)
   return()
 endif()
@@ -23,8 +29,8 @@ target_compile_definitions(rig_juce
   INTERFACE $<TARGET_PROPERTY:rig_juce,COMPILE_DEFINITIONS>)
 target_include_directories(rig_juce SYSTEM INTERFACE $<TARGET_PROPERTY:rig_juce,INCLUDE_DIRECTORIES>)
 
-add_library(rig_app STATIC app/AppInfo.cpp)
-target_link_libraries(rig_app PUBLIC rig_engine rig_model rig_juce PRIVATE rig_warnings)
+add_library(rig_app STATIC app/AppInfo.cpp app/Preferences.cpp app/Sound.cpp)
+target_link_libraries(rig_app PUBLIC rig_audio rig_model rig_juce PRIVATE rig_warnings)
 target_compile_definitions(rig_app PRIVATE RIG_VERSION="${PROJECT_VERSION}" RIG_PRODUCT_NAME="${RIG_PRODUCT_NAME}")
 
 juce_add_binary_data(rig_fonts HEADER_NAME RigFonts.h NAMESPACE rig::ui::fonts SOURCES
@@ -40,3 +46,6 @@ target_link_libraries(rig_ui PUBLIC rig_app PRIVATE rig_fonts rig_warnings)
 juce_add_gui_app(guitar_rig PRODUCT_NAME "${RIG_PRODUCT_NAME}")
 target_sources(guitar_rig PRIVATE ui/Main.cpp)
 target_link_libraries(guitar_rig PRIVATE rig_ui rig_warnings)
+
+add_executable(card_check "${PROJECT_SOURCE_DIR}/tools/card-check/main.cpp")
+target_link_libraries(card_check PRIVATE rig_audio rig_warnings)
