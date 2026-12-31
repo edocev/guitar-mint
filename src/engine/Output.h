@@ -27,7 +27,7 @@ private:
     std::atomic<float> peak_{0.0f};
 };
 
-/// The end of both channels: volume, limiter, mute. Nothing reaches the ears without passing here.
+/// The end of both channels: volume, mute, limiter, fade. Nothing reaches the ears without passing here.
 class Output
 {
 public:
@@ -38,7 +38,13 @@ public:
     [[nodiscard]] bool silent() const noexcept RIG_NONBLOCKING { return silent_.load(std::memory_order_acquire); }
     float takePeak() noexcept { return peak_.take(); }
 
-    void process(std::span<float> left, std::span<float> right) noexcept RIG_NONBLOCKING;
+    void process(std::span<float> left, std::span<float> right) noexcept RIG_NONBLOCKING
+    {
+        process(left, right, {}, {});
+    }
+    /// Adds sound that has its own volume and that muting leaves alone. It is limited and faded out all the same.
+    void process(std::span<float> left, std::span<float> right, std::span<const float> addLeft,
+                 std::span<const float> addRight) noexcept RIG_NONBLOCKING;
 
 private:
     static_assert(std::atomic<float>::is_always_lock_free && std::atomic<bool>::is_always_lock_free);
@@ -46,7 +52,7 @@ private:
     std::atomic<bool> muted_{true}; // silent until someone decides otherwise
     std::atomic<bool> stopping_{false}, silent_{true};
     Peak peak_;
-    dsp::Ramp level_, gate_;
+    dsp::Ramp level_, mute_, gate_;
     dsp::Limiter limiter_;
 };
 } // namespace rig::engine

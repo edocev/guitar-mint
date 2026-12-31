@@ -9,6 +9,8 @@ three cabinets, own captures and speaker recordings, tuner, saved presets, panel
 
 The bass amp is on branch `bass`. How it was made: `docs/decisions/0007-bass.md`.
 
+In guitar mode other programs are heard through the app, with their own volume: `docs/decisions/0008-music-while-playing.md`.
+
 - `src/app/Sound` joins the window, the settings on disk and the engines. `src/app/audio/Session` owns the sound card.
 - Files: `~/.config/guitar-mint/settings.json` and `sounds.json`. `RIG_CONFIG=<folder>` uses another folder.
 - `scripts/install.sh` puts the app in the user's menu.
@@ -36,7 +38,8 @@ The bass amp is on branch `bass`. How it was made: `docs/decisions/0007-bass.md`
    uses that name has not been checked.
 
 ## Known issues
-- After a crash, calls hear silence until the app starts again. See ADR 0006.
+- After a crash, calls hear silence until the app starts again, and after a crash in guitar mode so do the speakers.
+  See ADR 0006 and 0008.
 - Switching back to a capture may let through a little of the last note played with it, as it has no quick reset.
 - A damaged capture is refused with a message. A WaveNet file made to lie about its size on purpose could still crash
   the app, as the library reads its numbers before it counts them. Worth reporting to its authors.

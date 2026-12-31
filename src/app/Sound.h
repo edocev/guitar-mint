@@ -33,6 +33,7 @@ public:
     void setMuted(bool guitar, bool mic) noexcept;
     void setHear(bool hear);
     void setVolume(float percent);
+    void setMusic(float percent); // other programs, in guitar mode
 
     /// Changes how the card is used, and remembers it. The sound restarts by itself.
     void change(const Preferences& preferences);

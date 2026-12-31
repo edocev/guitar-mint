@@ -2,7 +2,7 @@ include(Catch)
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 
 add_executable(rig_tests unit/SanitiseTest.cpp unit/CoreTest.cpp unit/ActiveChannelTest.cpp unit/RigModelTest.cpp
-  unit/AudioTest.cpp audio/EffectsTest.cpp audio/AmpTest.cpp audio/BassTest.cpp audio/PitchTest.cpp audio/MicTest.cpp audio/CaptureTest.cpp audio/RackTest.cpp)
+  unit/AudioTest.cpp audio/EffectsTest.cpp audio/AmpTest.cpp audio/BassTest.cpp audio/PitchTest.cpp audio/MicTest.cpp audio/MusicTest.cpp audio/CaptureTest.cpp audio/RackTest.cpp)
 target_compile_definitions(rig_tests PRIVATE RIG_NAM_EXAMPLES="${nam_dir}/example_models")
 target_include_directories(rig_tests PRIVATE audio)
 target_link_libraries(rig_tests PRIVATE rig_audio rig_model rig_warnings Catch2::Catch2WithMain)

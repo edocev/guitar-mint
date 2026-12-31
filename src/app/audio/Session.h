@@ -2,10 +2,12 @@
 
 #include "app/audio/Cards.h"
 #include "app/audio/MicStream.h"
+#include "app/audio/MusicStream.h"
 #include "app/audio/SoundServer.h"
 #include "app/audio/Stream.h"
 #include "app/audio/SystemBus.h"
 
+#include <chrono>
 #include <condition_variable>
 #include <mutex>
 
@@ -63,7 +65,9 @@ class Session
 {
 public:
     /// Small files that must survive a crash go to the folder.
-    Session(engine::Processor& guitar, engine::Processor& mic, const std::string& folder);
+    /// With music, other programs are heard together with the guitar. Without it they move to other speakers.
+    Session(engine::Processor& guitar, engine::Processor& mic, const std::string& folder,
+            engine::Music* music = nullptr);
     ~Session(); // fades out and gives the card back
     Session(const Session&) = delete;
     Session& operator=(const Session&) = delete;
@@ -82,12 +86,21 @@ private:
     void startMic(const Wish& wish, const std::vector<Card>& cards);
     [[nodiscard]] bool running() const noexcept { return stream_.running() || micStream_.running(); }
     void stop();
+    void giveSpeakersBack();
+    void moveMusic(const Wish& wish, const Card& card);
+    void tendMusic();
     void publish(State state, int error = 0);
 
     engine::Processor& guitar_;
     engine::Processor& mic_;
     Reservation reservation_;
+    engine::Music* music_;
     StandInSpeakers speakers_;
+    MusicSink musicSink_;
+    MusicStream musicStream_;
+    std::chrono::steady_clock::time_point musicAgain_{};
+    int heldCard_ = -1;
+    bool refused_ = false; // the last try to play on the card failed
     Stream stream_;
     VirtualMic virtualMic_;
     MicStream micStream_{virtualMic_};

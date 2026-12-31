@@ -16,8 +16,9 @@ struct Preferences
     float volume = 30.0f;
     std::string capture{}; // the player's own amp and cabinet files
     std::string cabinet{};
-    bool startedBefore = false;
-    bool mic = false; // the channel used last // the first start is muted
+    bool startedBefore = false; // the first start is muted
+    bool mic = false;           // the channel used last
+    float music = 100.0f;       // of other programs, while playing guitar
 
     [[nodiscard]] static Preferences load(const juce::File& file); // anything missing or odd becomes the default
     [[nodiscard]] bool save(const juce::File& file) const;

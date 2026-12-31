@@ -4,7 +4,7 @@ add_library(rig_dsp STATIC dsp/core/Limiter.cpp dsp/core/Pitch.cpp dsp/core/Samp
 target_include_directories(rig_dsp PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(rig_dsp PRIVATE rnnoise rig_warnings)
 
-add_library(rig_engine STATIC engine/ActiveChannel.cpp engine/GuitarEngine.cpp engine/MicEngine.cpp engine/Output.cpp engine/Rack.cpp)
+add_library(rig_engine STATIC engine/ActiveChannel.cpp engine/GuitarEngine.cpp engine/MicEngine.cpp engine/Music.cpp engine/Output.cpp engine/Rack.cpp)
 target_link_libraries(rig_engine PUBLIC rig_dsp PRIVATE rig_warnings)
 
 # Settings, presets and undo. Free of JUCE, so it is tested with sanitizers too.
@@ -16,7 +16,7 @@ target_link_libraries(rig_model PRIVATE rig_warnings)
 find_package(ALSA REQUIRED)
 find_library(RIG_PULSE pulse REQUIRED)
 find_package(Threads REQUIRED)
-add_library(rig_audio STATIC app/audio/Cards.cpp app/audio/MicStream.cpp app/audio/Session.cpp app/audio/SoundServer.cpp app/audio/Stream.cpp app/audio/SystemBus.cpp
+add_library(rig_audio STATIC app/audio/Cards.cpp app/audio/MicStream.cpp app/audio/MusicStream.cpp app/audio/Session.cpp app/audio/SoundServer.cpp app/audio/Stream.cpp app/audio/SystemBus.cpp
   app/audio/VirtualMic.cpp  app/Apply.cpp app/files/Capture.cpp)
 target_link_libraries(rig_audio PUBLIC rig_engine rig_model PRIVATE nam ALSA::ALSA ${RIG_PULSE} Threads::Threads ${CMAKE_DL_LIBS} rig_warnings)
 

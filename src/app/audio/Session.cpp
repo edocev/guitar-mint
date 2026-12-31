@@ -41,9 +41,9 @@ const ServerDevice* chooseMic(const std::vector<ServerDevice>& sources, const st
     return any == sources.end() ? nullptr : &*any;
 }
 
-Session::Session(engine::Processor& guitar, engine::Processor& mic, const std::string& folder)
-    : guitar_(guitar), mic_(mic), speakers_(folder + "/speakers-to-restore"),
-      virtualMic_(folder + "/mic-to-restore", pipePath())
+Session::Session(engine::Processor& guitar, engine::Processor& mic, const std::string& folder, engine::Music* music)
+    : guitar_(guitar), mic_(mic), music_(music), speakers_(folder + "/speakers-to-restore"),
+      musicSink_(folder + "/music-to-remove"), virtualMic_(folder + "/mic-to-restore", pipePath())
 {
     thread_ = std::thread([this] { run(); });
 }
@@ -90,6 +90,7 @@ void Session::run()
 {
     using Clock = std::chrono::steady_clock;
     speakers_.repairOldCrash();
+    giveSpeakersBack();
     virtualMic_.repairOldCrash();
     Wish active;
     Clock::time_point tryAgain{};
@@ -111,8 +112,7 @@ void Session::run()
         {
             stop();
             virtualMic_.close();
-            speakers_.comeBack();
-            speakers_.comeBack(); // once more to be sure, as there is no later
+            giveSpeakersBack();
             return;
         }
         reservation_.answer();
@@ -120,6 +120,7 @@ void Session::run()
         {
             active = wanted;
             stop();
+            refused_ = false;
             wasRunning = false;
             {
                 const std::lock_guard lock(mutex_);
@@ -127,7 +128,7 @@ void Session::run()
             }
             if (active.mode != Mode::guitar)
             {
-                speakers_.comeBack();
+                giveSpeakersBack();
             }
             publish(active.mode == Mode::off ? State::off : State::starting);
             tryAgain = Clock::now();
@@ -145,6 +146,7 @@ void Session::run()
             {
                 publish(State::running);
             }
+            tendMusic();
             continue;
         }
         if (wasRunning) // the card went away
@@ -152,6 +154,7 @@ void Session::run()
             wasRunning = false;
             publish(State::noCard, active.mode == Mode::guitar ? stream_.error() : 0);
             stop();
+            giveSpeakersBack(); // or other programs would play for nobody
             tryAgain = Clock::now() + 1s;
         }
         if (Clock::now() >= tryAgain)
@@ -162,7 +165,8 @@ void Session::run()
                 speakers_.comeBack(); // does nothing unless something is left to put back
             }
             start(active);
-            wasRunning = running();
+            tryAgain = Clock::now() + 2s; // from now, as a card that is held elsewhere takes long to say so
+            wasRunning = running() || status().state == State::running; // or it stopped at once
         }
     }
 }
@@ -184,6 +188,11 @@ void Session::start(const Wish& wish)
     {
         if (card == nullptr)
         {
+            if (heldCard_ >= 0) // it was there a moment ago, and other programs play for nobody now
+            {
+                stop();
+                giveSpeakersBack();
+            }
             publish(State::noCard);
             return;
         }
@@ -193,21 +202,94 @@ void Session::start(const Wish& wish)
 
 void Session::startGuitar(const Wish& wish, const Card& card)
 {
-    if (!reservation_.take(card.number))
+    musicStream_.stop();
+    if (music_ != nullptr)
     {
-        publish(State::busy);
+        music_->prepare(wish.rate); // while neither of its two threads is there
+    }
+    // Programs whose card is taken away under them may stop for good, so they move first. If the last try failed, they
+    // move only once the card really plays, so that trying again and again disturbs nobody.
+    const bool moveFirst = !refused_;
+    if (moveFirst)
+    {
+        moveMusic(wish, card);
+    }
+    const bool claimed = reservation_.take(card.number);
+    const int error = claimed ? stream_.start({card.pcm, card.pcm, wish.input, wish.rate, wish.period}, guitar_) : 0;
+    refused_ = !claimed || error < 0;
+    if (refused_)
+    {
+        stop();
+        giveSpeakersBack();
+        publish(!claimed || error == -EBUSY ? State::busy : State::failed, error);
         return;
     }
-    speakers_.leave(card.number); // after the claim, so that a busy card changes nothing
-    const int error = stream_.start({card.pcm, card.pcm, wish.input, wish.rate, wish.period}, guitar_);
-    if (error < 0)
+    if (!moveFirst)
     {
-        reservation_.release();
-        speakers_.comeBack();
-        publish(error == -EBUSY ? State::busy : State::failed, error);
-        return;
+        moveMusic(wish, card);
+    }
+    if (stream_.format().rate != wish.rate)
+    {
+        musicStream_.stop(); // the card only knows another rate: tendMusic() starts it again with that one
+        musicAgain_ = {};
     }
     publish(State::running);
+}
+
+/// Other programs play through us from now on, or through other speakers if that is not possible.
+void Session::moveMusic(const Wish& wish, const Card& card)
+{
+    heldCard_ = card.number;
+    if (music_ != nullptr && musicSink_.open(card.number))
+    {
+        musicStream_.start(MusicSink::name, musicSink_.cardSink(), wish.rate, *music_);
+        for (int i = 0; i < 100 && musicStream_.running(); ++i)
+        {
+            if (musicStream_.takeNews())
+            {
+                speakers_.gather(card.number, MusicSink::name);
+                return;
+            }
+            std::this_thread::sleep_for(10ms);
+        }
+        musicStream_.stop();
+        giveSpeakersBack();
+        heldCard_ = card.number;
+    }
+    speakers_.leave(card.number);
+}
+
+/// Everything back as it was before guitar mode.
+void Session::giveSpeakersBack()
+{
+    speakers_.leaveOurs(MusicSink::name);
+    musicSink_.close();
+    heldCard_ = -1;
+}
+
+/// Keeps other programs audible: also those that start later, are sent to the card, or outlive the sound server.
+void Session::tendMusic()
+{
+    if (music_ == nullptr || !stream_.running())
+    {
+        return;
+    }
+    const auto now = std::chrono::steady_clock::now();
+    if (musicStream_.running())
+    {
+        if (musicStream_.takeNews())
+        {
+            speakers_.gather(heldCard_, MusicSink::name);
+        }
+    }
+    else if (now >= musicAgain_)
+    {
+        musicAgain_ = now + 2s;
+        if (musicSink_.open(heldCard_))
+        {
+            musicStream_.start(MusicSink::name, musicSink_.cardSink(), stream_.format().rate, *music_);
+        }
+    }
 }
 
 void Session::startMic(const Wish& wish, const std::vector<Card>& cards)
@@ -240,5 +322,10 @@ void Session::stop()
     stream_.stop();
     micStream_.stop();
     reservation_.release();
+    if (musicStream_.running())
+    {
+        std::this_thread::sleep_for(300ms); // until the sound server has the card again, for the programs that go back
+    }
+    musicStream_.stop();
 }
 } // namespace rig::app::audio

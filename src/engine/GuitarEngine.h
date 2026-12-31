@@ -1,6 +1,7 @@
 #pragma once
 
 #include "dsp/core/Pitch.h"
+#include "engine/Music.h"
 #include "engine/Output.h"
 #include "engine/Processor.h"
 #include "engine/Rack.h"
@@ -11,7 +12,7 @@
 
 namespace rig::engine
 {
-/// Input -> pedalboard -> volume -> limiter -> mute -> output, with meters.
+/// Input -> pedalboard -> volume -> mute, plus the music of other programs -> limiter -> output, with meters.
 /// prepare() runs before the audio thread starts. Everything else but process() is safe from any thread.
 class GuitarEngine final : public Processor
 {
@@ -20,6 +21,8 @@ public:
 
     [[nodiscard]] Rack& rack() noexcept { return rack_; }
     [[nodiscard]] const dsp::PitchTap& tuner() const noexcept { return tuner_; }
+    /// Has its own prepare(), as it starts before the guitar does.
+    [[nodiscard]] Music& music() noexcept { return music_; }
     void setVolume(float percent) noexcept { output_.setGain(volumeGain(percent)); }
     void setMuted(bool muted) noexcept { output_.setMuted(muted); }
     void setStopping(bool stopping) noexcept override { output_.setStopping(stopping); }
@@ -43,6 +46,7 @@ private:
     Peak input_;
     Rack rack_;
     dsp::PitchTap tuner_;
+    Music music_;
     Output output_;
     std::array<float, dsp::tick> left_{}, right_{}; // one tick on its way through
     std::size_t at_ = 0;

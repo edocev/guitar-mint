@@ -16,6 +16,13 @@ Tests measure levels, clicks, pitch and delay. They cannot tell whether it sound
 - [ ] Tuner against one you trust, on all six strings.
 - [ ] A `.nam` capture and a speaker recording of your own.
 
+## Playing along
+- [ ] A video in the browser while playing. Is its sound in the same headphones, without gaps, as loud as before?
+- [ ] Do lips and sound match?
+- [ ] Music from 0 to 100%. Mute silences only the guitar.
+- [ ] Choose the interface in the desktop's sound menu: the video plays on.
+- [ ] Switch to Mic and back during the video.
+
 ## Bass
 Preset "Metal bass", headphones that reach low, interface gain so that hard playing stays below the red.
 - [ ] Is the drive small enough? Gain from 0 to 10, with Blend at 5.

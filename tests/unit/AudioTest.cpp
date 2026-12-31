@@ -252,6 +252,184 @@ TEST_CASE("After unplugging, a crash or a silent server, the speakers still come
     CHECK_FALSE(std::filesystem::exists(s.file));
 }
 
+namespace
+{
+/// A pretend sound server that can also get an output of ours, with two programs playing.
+struct Desk
+{
+    std::string sink = "usb", song = "usb", game = "laptop", modules = "1\tmodule-x\t\n", volume, mute;
+    bool plugged = true, ours = false, works = true;
+
+    [[nodiscard]] std::vector<std::string> sinks() const
+    {
+        std::vector<std::string> all{"laptop"};
+        if (plugged)
+        {
+            all.emplace_back("usb");
+        }
+        if (ours)
+        {
+            all.emplace_back(MusicSink::name);
+        }
+        return all;
+    }
+    std::string operator()(const std::vector<std::string>& a)
+    {
+        const std::string what = a[0] + (a[0] == "list" ? " " + a.back() + (a.size() == 2 ? " long" : "") : "");
+        std::string answer;
+        if (what == "info")
+        {
+            return "Default Sink: " + sink + "\n";
+        }
+        if (what == "list sinks long")
+        {
+            for (const std::string& name : sinks())
+            {
+                answer += "\tName: " + name + "\n\tMute: " + (name == "usb" ? "yes" : "no") +
+                          "\n\tVolume: front-left: 42588 /  65% / -11.23 dB,   front-right: 42588 /  65%\n" +
+                          (name == "usb"      ? "alsa.card = \"1\"\n"
+                           : name == "laptop" ? "alsa.card = \"2\"\n"
+                                              : "");
+            }
+        }
+        else if (what == "list sinks")
+        {
+            for (const std::string& name : sinks())
+            {
+                answer += name + "-id\t" + name + "\tx\n";
+            }
+        }
+        else if (what == "list sink-inputs")
+        {
+            answer = "7\t" + song + "-id\tx\n8\t" + game + "-id\tx\n";
+        }
+        else if (what == "list modules")
+        {
+            answer = modules;
+        }
+        else if (what == "set-default-sink")
+        {
+            sink = a[1];
+        }
+        else if (what == "move-sink-input")
+        {
+            (a[1] == "7" ? song : game) = a[2];
+        }
+        else if (what == "set-sink-volume")
+        {
+            volume = a[2];
+        }
+        else if (what == "set-sink-mute")
+        {
+            mute = a[2];
+        }
+        else if (what == "load-module" && works)
+        {
+            ours = true;
+            modules += "40\tmodule-null-sink\t" + a[2] + "\n";
+            answer = "40\n";
+        }
+        else if (what == "unload-module")
+        {
+            CHECK(a[1] == "40");
+            CHECK(sink != MusicSink::name); // or the server would have to guess
+            ours = false;
+            modules = "1\tmodule-x\t\n";
+        }
+        return answer;
+    }
+};
+
+struct Music
+{
+    Speakers folder; // only for a place to write
+    Desk desk;
+    StandInSpeakers::Server ask = [this](const std::vector<std::string>& a) { return desk(a); };
+    StandInSpeakers speakers{folder.file.string(), ask};
+    MusicSink sink{folder.file.string() + "-music", ask};
+    void begin()
+    {
+        REQUIRE(sink.open(1));
+        speakers.gather(1, MusicSink::name);
+    }
+    void end()
+    {
+        speakers.leaveOurs(MusicSink::name);
+        sink.close();
+    }
+};
+} // namespace
+
+TEST_CASE("While playing guitar, other programs play through us, as loud as before, and then go back")
+{
+    Music m;
+    m.begin();
+    CHECK(m.sink.cardSink() == "usb");
+    CHECK(m.desk.sink == MusicSink::name);
+    CHECK(m.desk.song == MusicSink::name);
+    CHECK(m.desk.game == "laptop"); // was not on the card
+    CHECK(m.desk.volume == "42588");
+    CHECK(m.desk.mute == "1");
+    m.end();
+    CHECK(m.desk.sink == "usb");
+    CHECK(m.desk.song == "usb");
+    CHECK_FALSE(m.desk.ours);
+    CHECK(std::filesystem::is_empty(m.folder.file.parent_path()));
+}
+
+TEST_CASE("Choosing the card we hold sends the sound to us, and other speakers stay chosen")
+{
+    Music m;
+    m.begin();
+    m.desk.sink = m.desk.song = "usb"; // picked in the desktop's sound menu
+    m.speakers.gather(1, MusicSink::name);
+    CHECK(m.desk.sink == MusicSink::name);
+    CHECK(m.desk.song == MusicSink::name);
+    m.desk.sink = m.desk.song = "laptop";
+    m.speakers.gather(1, MusicSink::name);
+    CHECK(m.desk.sink == "laptop");
+    m.desk.song = "usb"; // only one program, as the server remembers it there
+    m.speakers.gather(1, MusicSink::name);
+    CHECK(m.desk.song == MusicSink::name);
+    m.end();
+    CHECK(m.desk.sink == "laptop");
+    CHECK_FALSE(m.desk.ours);
+}
+
+TEST_CASE("Unplugging the card moves the music to the laptop, and plugging it in again brings it back")
+{
+    Music m;
+    m.begin();
+    m.desk.plugged = false;
+    m.end();
+    CHECK(m.desk.sink == "laptop");
+    CHECK(m.desk.song == "laptop");
+    CHECK_FALSE(m.desk.ours);
+    m.desk.plugged = true;
+    m.begin();
+    CHECK(m.desk.sink == MusicSink::name);
+    m.end();
+    CHECK(m.desk.sink == "usb");
+}
+
+TEST_CASE("After a crash our output is cleared away, and without one of ours nothing is touched")
+{
+    Music m;
+    m.begin();
+    StandInSpeakers next(m.folder.file.string(), m.ask);
+    MusicSink nextSink(m.folder.file.string() + "-music", m.ask);
+    next.repairOldCrash();
+    next.leaveOurs(MusicSink::name);
+    nextSink.close();
+    CHECK(m.desk.sink == "usb");
+    CHECK_FALSE(m.desk.ours);
+    m.desk.ours = true; // belongs to another copy of the app
+    nextSink.close();
+    CHECK(m.desk.ours);
+    m.desk.ours = m.desk.works = false;
+    CHECK_FALSE(nextSink.open(1));
+}
+
 TEST_CASE("The right mic is chosen for calls")
 {
     const std::vector<Card> cards{{1, "Blue", "hw:1,0", true}, {2, "Laptop", "hw:2,0", false}};

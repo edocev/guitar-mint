@@ -62,6 +62,15 @@ void GuitarEngine::process(std::span<const float> input, std::span<float> left, 
         }
     }
     input_.raise(loudest);
-    output_.process(left.first(frames), right.first(frames));
+    std::array<float, dsp::tick> musicLeft{};
+    std::array<float, dsp::tick> musicRight{};
+    for (std::size_t from = 0; from < frames; from += dsp::tick)
+    {
+        const std::size_t count = std::min(dsp::tick, frames - from);
+        const std::span<float> l = std::span(musicLeft).first(count);
+        const std::span<float> r = std::span(musicRight).first(count);
+        music_.pull(l, r);
+        output_.process(left.subspan(from, count), right.subspan(from, count), l, r);
+    }
 }
 } // namespace rig::engine

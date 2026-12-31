@@ -14,8 +14,9 @@ Status: built.
 
 ## Signal flow
 ```
-guitar: ALSA -> pedals, amp, pedals (Rack)  -> volume -> limiter -> mute -> ALSA
-mic:    PulseAudio -> eight sections (MicEngine) -> limiter -> mute -> virtual mic, and headphones if wanted
+guitar: ALSA -> pedals, amp, pedals (Rack)  -> volume -> mute -> (+) -> limiter -> ALSA
+music:  other programs -> "Guitar Mint" output -> Music volume --^   only in guitar mode, see ADR 0008
+mic:    PulseAudio -> eight sections (MicEngine) -> mute -> limiter -> virtual mic, and headphones if wanted
 ```
 - One channel is live at a time (`app/audio/Session`). The other uses no CPU. Changing over takes a moment, as the
   card changes hands.

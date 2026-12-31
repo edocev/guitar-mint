@@ -23,6 +23,7 @@ Preferences Preferences::load(const juce::File& file)
     p.period = oneOf(json["period"], std::array{64U, 128U, 256U}, p.period);
     p.rate = oneOf(json["rate"], std::array{44100U, 48000U, 96000U}, p.rate);
     p.volume = juce::jlimit(0.0f, 100.0f, static_cast<float>(json.getProperty("volume", p.volume)));
+    p.music = juce::jlimit(0.0f, 100.0f, static_cast<float>(json.getProperty("music", p.music)));
     p.capture = json["capture"].toString().toStdString();
     p.cabinet = json["cabinet"].toString().toStdString();
     p.startedBefore = static_cast<bool>(json["startedBefore"]);
@@ -38,6 +39,7 @@ bool Preferences::save(const juce::File& file) const
     json->setProperty("period", static_cast<int>(period));
     json->setProperty("rate", static_cast<int>(rate));
     json->setProperty("volume", volume);
+    json->setProperty("music", music);
     json->setProperty("capture", juce::String::fromUTF8(capture.c_str()));
     json->setProperty("cabinet", juce::String::fromUTF8(cabinet.c_str()));
     json->setProperty("startedBefore", startedBefore);

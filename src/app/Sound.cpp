@@ -20,9 +20,10 @@ bool ready(const std::future<juce::String>& work)
 Sound::Sound(const juce::File& folder)
     : file_(folder.getChildFile("settings.json")), soundsFile_(folder.getChildFile("sounds.json")),
       preferences_(Preferences::load(file_)), firstStart_(!preferences_.startedBefore), rate_(preferences_.rate),
-      session_(guitar_, mic_, folder.getFullPathName().toStdString())
+      session_(guitar_, mic_, folder.getFullPathName().toStdString(), &guitar_.music())
 {
     setVolume(preferences_.volume);
+    setMusic(preferences_.music);
     preferences_.startedBefore = true;
     loadCaptureNow();
     loadCabinetNow();
@@ -90,6 +91,12 @@ void Sound::setVolume(float percent)
     preferences_.volume = percent;
     guitar_.setVolume(percent);
     session_.setHearGain(engine::GuitarEngine::volumeGain(percent));
+}
+
+void Sound::setMusic(float percent)
+{
+    preferences_.music = percent;
+    guitar_.music().setVolume(percent);
 }
 
 void Sound::change(const Preferences& preferences)

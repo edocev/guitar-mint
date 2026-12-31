@@ -57,6 +57,8 @@ public:
     [[nodiscard]] DropDown& presets() noexcept { return presets_; }
     [[nodiscard]] Key& undoKey() noexcept { return undo_; }
     [[nodiscard]] Key& saveKey() noexcept { return save_; }
+    [[nodiscard]] juce::Slider& volume() noexcept { return volume_; }
+    [[nodiscard]] juce::Slider& music() noexcept { return music_; }
     [[nodiscard]] Key& muteKey() noexcept { return mute_; }
 
     void paint(juce::Graphics& g) override;
@@ -68,7 +70,7 @@ private:
     class Volume final : public Focusable<juce::Slider>
     {
     public:
-        Volume();
+        Volume(const juce::String& name, double percent);
         void paint(juce::Graphics& g) override;
     };
 
@@ -107,7 +109,7 @@ private:
     TunerScreen tuner_;
     SettingsScreen settings_;
     NeedleMeter in_{"In"}, out_{"Out"};
-    Volume volume_;
+    Volume volume_{"Volume", 30.0}, music_{"Music", 100.0};
     Key mute_{"Mute", Key::Style::raised, 18.0f};
     juce::TooltipWindow tooltips_{this, 900};
     Picture backdrop_;

@@ -1,5 +1,6 @@
 #include "app/audio/MicStream.h"
 
+#include "app/audio/PulseHold.h"
 #include "dsp/core/Denormals.h"
 
 #include <algorithm>
@@ -15,21 +16,6 @@ constexpr std::uint32_t rate = 48000;
 // The library's flags are made to be combined. NOLINTNEXTLINE(clang-analyzer-optin.core.EnumCastOutOfRange)
 const auto stay = static_cast<pa_stream_flags_t>(PA_STREAM_DONT_MOVE | PA_STREAM_ADJUST_LATENCY);
 constexpr auto automatic = static_cast<std::uint32_t>(-1);
-
-/// The sound server's thread stands still while one of these lives.
-class Hold
-{
-public:
-    explicit Hold(pa_threaded_mainloop* loop) : loop_(loop) { pa_threaded_mainloop_lock(loop_); }
-    ~Hold() { pa_threaded_mainloop_unlock(loop_); }
-    Hold(const Hold&) = delete;
-    Hold& operator=(const Hold&) = delete;
-    Hold(Hold&&) = delete;
-    Hold& operator=(Hold&&) = delete;
-
-private:
-    pa_threaded_mainloop* loop_;
-};
 } // namespace
 
 MicStream::~MicStream()
@@ -78,7 +64,7 @@ void MicStream::stop()
     }
     running_.store(false);
     {
-        const Hold hold(loop_);
+        const PulseHold hold(loop_);
         for (pa_stream** stream : {&record_, &play_})
         {
             if (*stream != nullptr)

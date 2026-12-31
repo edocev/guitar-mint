@@ -26,13 +26,13 @@ Levels DemoSignal::next(float seconds, bool guitar)
     return {level_, level_, true};
 }
 
-MainView::Volume::Volume()
+MainView::Volume::Volume(const juce::String& name, double percent)
 {
-    setTitle("Volume");
+    setTitle(name);
     setSliderStyle(LinearHorizontal);
     setTextBoxStyle(NoTextBox, false, 0, 0);
     setRange(0.0, 100.0, 1.0);
-    setValue(30.0, juce::dontSendNotification);
+    setValue(percent, juce::dontSendNotification);
     setTextValueSuffix("%");
     setWantsKeyboardFocus(true);
 }
@@ -83,6 +83,15 @@ MainView::MainView(bool demo, app::Sound* sound) : sound_(sound), demo_(demo)
             sound_->setVolume(static_cast<float>(volume_.getValue()));
         }
     };
+    music_.setTooltip("Other programs, such as a browser");
+    music_.onValueChange = [this]
+    {
+        repaint(music_.getRight(), footerTop, 70, 120);
+        if (sound_ != nullptr)
+        {
+            sound_->setMusic(static_cast<float>(music_.getValue()));
+        }
+    };
     desk_.onHear = [this](bool on)
     {
         if (sound_ != nullptr)
@@ -92,9 +101,9 @@ MainView::MainView(bool demo, app::Sound* sound) : sound_(sound), demo_(demo)
     };
     settings_.onChoose = [this](Setting setting, int index) { choose(setting, index); };
 
-    for (juce::Component* child :
-         std::initializer_list<juce::Component*>{&guitar_, &mic_, &presets_, &save_, &undo_, &tunerKey_, &settingsKey_,
-                                                 &board_, &desk_, &tuner_, &settings_, &in_, &out_, &volume_, &mute_})
+    for (juce::Component* child : std::initializer_list<juce::Component*>{
+             &guitar_, &mic_, &presets_, &save_, &undo_, &tunerKey_, &settingsKey_, &board_, &desk_, &tuner_,
+             &settings_, &in_, &out_, &volume_, &music_, &mute_})
     {
         addAndMakeVisible(*child);
     }
@@ -103,6 +112,7 @@ MainView::MainView(bool demo, app::Sound* sound) : sound_(sound), demo_(demo)
     if (sound_ != nullptr)
     {
         volume_.setValue(sound_->preferences().volume, juce::dontSendNotification);
+        music_.setValue(sound_->preferences().music, juce::dontSendNotification);
         muted_ = sound_->firstStart();
         channel_ = sound_->preferences().mic ? engine::Channel::mic : engine::Channel::guitar;
         board_.amp().onOpenCapture = [this] { openFile(true); };
@@ -158,6 +168,9 @@ void MainView::refresh()
     desk_.setVisible(!guitar && screen_ == Screen::main);
     tuner_.setVisible(screen_ == Screen::tuner);
     settings_.setVisible(screen_ == Screen::settings);
+    music_.setVisible(guitar); // in mic mode the card is shared, and the desktop's own volume counts
+    volume_.setTopLeftPosition(volume_.getX(), footerTop + (guitar ? 14 : 38));
+    repaint(noticeArea.getRight(), footerTop, mute_.getX() - noticeArea.getRight(), 120);
     mute_.setVisible(guitar); // the mic has its own, bigger one
     mute_.setToggleState(muted_, juce::dontSendNotification);
     mute_.setButtonText(muted_ ? "Unmute" : "Mute");
@@ -528,7 +541,8 @@ void MainView::resized()
 
     in_.setBounds(21, footerTop + 9, 182, 102);
     out_.setBounds(217, footerTop + 9, 182, 102);
-    volume_.setBounds(896, footerTop + 38, 176, 44);
+    volume_.setBounds(896, footerTop + 14, 176, 44);
+    music_.setBounds(896, footerTop + 62, 176, 44);
     mute_.setBounds(designWidth - 26 - 110, footerTop + 30, 113, 62);
 }
 
@@ -560,8 +574,16 @@ void MainView::paint(juce::Graphics& g)
     g.setColour(colour::onBoard);
     g.setFont(font(Face::normal, 500, 16));
     g.drawFittedText(notice_, noticeArea, juce::Justification::centredLeft, 3, 1.0f);
-    g.drawText("Volume", 800, footerTop, 90, 120, juce::Justification::centredRight, false);
-    g.drawText(volume_.getTextFromValue(volume_.getValue()), volume_.getRight() + 6, footerTop, 60, 120,
-               juce::Justification::centredLeft, false);
+    for (Volume* slider : {&volume_, &music_})
+    {
+        if (slider->isVisible())
+        {
+            const juce::Rectangle<int> row = slider->getBounds();
+            g.drawText(slider->getTitle(), 800, row.getY(), 90, row.getHeight(), juce::Justification::centredRight,
+                       false);
+            g.drawText(slider->getTextFromValue(slider->getValue()), row.getRight() + 6, row.getY(), 60,
+                       row.getHeight(), juce::Justification::centredLeft, false);
+        }
+    }
 }
 } // namespace rig::ui

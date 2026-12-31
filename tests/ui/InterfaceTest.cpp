@@ -489,7 +489,7 @@ TEST_CASE("Preferences survive saving, and a damaged file gives the defaults")
     const juce::TemporaryFile temporary(".json");
     const juce::File file = temporary.getFile();
     CHECK(app::Preferences::load(file) == app::Preferences{});
-    const app::Preferences mine{"Card \"1\"", 1, 64, 96000, 42.0f, "/a/b.nam", "/c d.wav", true, true};
+    const app::Preferences mine{"Card \"1\"", 1, 64, 96000, 42.0f, "/a/b.nam", "/c d.wav", true, true, 61.0f};
     REQUIRE(mine.save(file));
     CHECK(app::Preferences::load(file) == mine);
     file.replaceWithText("{ \"period\": 7, \"rate\": -1, \"volume\": 900, \"input\": \"x\"");
