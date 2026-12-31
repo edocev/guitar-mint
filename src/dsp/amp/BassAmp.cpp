@@ -87,7 +87,9 @@ void BassAmp::set(std::span<const float> controls) noexcept RIG_NONBLOCKING
     body_.set(body);
     drive_.set(drive);
     growl_.setHz(fast, 90.0f * std::pow(0.4f, growl));
-    driveLow_.setHz(fast, 4.82f * drive); // the more drive, the less of the lows it gets
+    // The more drive, the less of the lows it gets. The circuit goes on to 480 Hz, but then the lowest notes arrive so
+    // much earlier than the clean side that they cancel some of it.
+    driveLow_.setHz(fast, std::min(4.82f * drive, 200.0f));
     bite_.set(high.peak(2600.0f, 0.6f, 11.0f * controls[9]));
 
     // Follows a typical note through the stages, so that gain changes the dirt and not the loudness.

@@ -130,7 +130,7 @@ void Cabinet::setVoice(CabinetVoice voice) noexcept RIG_NONBLOCKING
     }
     else
     {
-        filters_[0].set(d.highPass(38, 0.8f));
+        filters_[0].set(d.highPass(34, 0.8f));
         filters_[1].set(d.peak(95, 0.9f, 2.5f));
         filters_[2].set(d.peak(380, 0.8f, -3.0f));
         filters_[3].set(d.peak(2900, 0.9f, 4.0f));

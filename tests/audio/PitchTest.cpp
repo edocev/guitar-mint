@@ -77,7 +77,8 @@ TEST_CASE("The nearest string is found")
     CHECK(dsp::nearestString(108.0f).string == 1);
     CHECK(dsp::nearestString(108.0f).cents < -30.0f);
     CHECK(dsp::nearestString(335.0f).string == 5);
-    CHECK(dsp::nearestString(31.0f, dsp::bassTuning).string == 0);
-    CHECK(dsp::nearestString(41.0f, dsp::bassTuning).string == 1);
-    CHECK(dsp::nearestString(97.0f, dsp::bassTuning).string == 4);
+    CHECK(dsp::nearestString(27.6f, dsp::bassTuning).string == 0);
+    CHECK(dsp::nearestString(31.0f, dsp::bassTuning).string == 1);
+    CHECK(dsp::nearestString(41.0f, dsp::bassTuning).string == 2);
+    CHECK(dsp::nearestString(97.0f, dsp::bassTuning).string == 5);
 }

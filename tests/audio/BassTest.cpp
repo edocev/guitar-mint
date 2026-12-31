@@ -61,7 +61,7 @@ TEST_CASE("Bass amp: the lowest notes stay solid at any blend, gain and voice")
 {
     const double rate = GENERATE(44100.0, 48000.0, 96000.0, 192000.0);
     // The clean and the distorted side must arrive together, or they cancel each other.
-    for (const double hz : {31.0, 41.0, 55.0, 98.0})
+    for (const double hz : {27.5, 31.0, 41.0, 55.0, 98.0})
     {
         const auto lowest = [hz, rate](const Knobs& knobs)
         {
@@ -69,7 +69,7 @@ TEST_CASE("Bass amp: the lowest notes stay solid at any blend, gain and voice")
             return decibels(tone(std::span(out).last(out.size() / 2), rate, hz) / 0.12f);
         };
         const float clean = lowest({.blend = 0});
-        for (const float gain : {0.0f, 3.0f, 6.0f, 10.0f})
+        for (const float gain : {0.0f, 3.0f, 6.0f, 8.0f, 9.0f, 10.0f})
         {
             for (const float voice : {0.0f, 5.0f, 10.0f})
             {
@@ -199,6 +199,7 @@ TEST_CASE("The bass cabinet keeps the lowest notes, keeps the pick and drops the
     const float middle = response(bass4x10, 1000);
     CHECK(response(bass4x10, 41) > middle - 5.0f);
     CHECK(response(bass4x10, 41) > response(closed4x12, 41) + 6.0f);
+    CHECK(response(bass4x10, 27.5) > middle - 6.0f); // the low A
     CHECK(response(bass4x10, 15) < middle - 12.0f);
     CHECK(response(bass4x10, 2800) > middle + 1.5f);
     CHECK(response(bass4x10, 12000) < middle - 18.0f);

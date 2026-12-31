@@ -10,7 +10,7 @@ namespace rig::ui
 namespace
 {
 constexpr std::array<const char*, 6> strings{"E", "A", "D", "G", "B", "E"};
-constexpr std::array<const char*, 5> bassStrings{"B", "E", "A", "D", "G"};
+constexpr std::array<const char*, 6> bassStrings{"A", "B", "E", "A", "D", "G"};
 static_assert(strings.size() == dsp::standardTuning.size() && bassStrings.size() == dsp::bassTuning.size());
 const juce::Rectangle<int> displayArea(26, 6, 1212, 480);
 constexpr int scaleLeft = 480;
@@ -53,7 +53,8 @@ void TunerScreen::setBass(bool bass)
         {
             const char* name = bass ? bassStrings[i] : strings[i];
             keys_[i]->setButtonText(name);
-            keys_[i]->setTitle("String " + juce::String(static_cast<int>(count - i)) + ", " + name);
+            const int number = juce::jmin(bass ? 5 : 6, static_cast<int>(count - i)); // low A and B are one string
+            keys_[i]->setTitle("String " + juce::String(number) + ", " + name);
         }
     }
     if (change)

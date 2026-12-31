@@ -62,9 +62,9 @@ inline std::vector<float> guitar(double rate, double seconds)
     return plucked(rate, seconds, {82.41, 110.0, 164.81, 196.0, 246.94, 329.63, 146.83, 123.47});
 }
 
-inline std::vector<float> bass(double rate, double seconds) // a five string, from the low B
+inline std::vector<float> bass(double rate, double seconds) // a five string, from the low A
 {
-    return plucked(rate, seconds, {30.87, 41.2, 61.74, 55.0, 73.42, 98.0});
+    return plucked(rate, seconds, {27.5, 41.2, 61.74, 55.0, 73.42, 98.0});
 }
 
 inline float peak(std::span<const float> samples)

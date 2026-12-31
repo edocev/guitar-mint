@@ -656,21 +656,24 @@ TEST_CASE("The bass amp has its own controls, and its switches are one undo step
     CHECK(amp.dial(0).getWidth() == 108);
 }
 
-TEST_CASE("With the bass amp the tuner has five bass strings")
+TEST_CASE("With the bass amp the tuner knows a five string in A and in B")
 {
     App app;
     TunerScreen& tuner = app.view.tuner();
     app.view.presets().setSelectedId(6, juce::sendNotificationSync);
     app.view.showScreen(MainView::Screen::tuner);
     tuner.hear(30.87f, 0.07f);
+    CHECK(tuner.string() == 1);
+    CHECK(tuner.verdict() == "In tune");
+    CHECK(tuner.stringKey(1).getButtonText() == "B");
+    tuner.hear(97.0f, 0.07f);
+    CHECK(tuner.string() == 5);
+    CHECK(tuner.stringKey(5).getButtonText() == "G");
+    tuner.hear(27.5f, 0.07f);
     CHECK(tuner.string() == 0);
     CHECK(tuner.verdict() == "In tune");
-    CHECK(tuner.stringKey(0).getButtonText() == "B");
-    tuner.hear(97.0f, 0.07f);
-    CHECK(tuner.string() == 4);
-    CHECK_FALSE(tuner.stringKey(5).isVisible());
+    CHECK(tuner.stringKey(0).getButtonText() == "A");
     save(app.picture(), "bass-tuner");
     app.model.undo();
-    CHECK(tuner.stringKey(5).isVisible());
     CHECK(tuner.stringKey(0).getButtonText() == "E");
 }

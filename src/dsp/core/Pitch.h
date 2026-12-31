@@ -46,7 +46,8 @@ struct StringTuning
     float cents = 0.0f; // above or below
 };
 inline constexpr std::array<float, 6> standardTuning{82.4069f, 110.0f, 146.8324f, 195.9977f, 246.9417f, 329.6276f};
-inline constexpr std::array<float, 5> bassTuning{30.8677f, 41.2034f, 55.0f, 73.4162f, 97.9989f};
+/// Five strings, the lowest one tuned to A or to B.
+inline constexpr std::array<float, 6> bassTuning{27.5f, 30.8677f, 41.2034f, 55.0f, 73.4162f, 97.9989f};
 
 [[nodiscard]] float centsBetween(float hz, float target) noexcept;
 [[nodiscard]] StringTuning nearestString(float hz, std::span<const float> tuning = standardTuning) noexcept;

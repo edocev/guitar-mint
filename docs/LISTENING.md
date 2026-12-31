@@ -24,7 +24,7 @@ Preset "Metal bass", headphones that reach low, interface gain so that hard play
 - [ ] Growl and Bite, on and off. Too boomy, too clanky?
 - [ ] Comp at 0, 5 and 10. Are fast notes even, without pumping?
 - [ ] Fast picking: does the gate cut anything off?
-- [ ] Tuner on every string, also tuned down.
+- [ ] Tuner on every string, with the lowest in A and in B.
 
 ## Mic
 - [ ] In a test call choose "Processed mic". Record yourself: natural, or watery and cut off?
