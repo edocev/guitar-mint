@@ -32,23 +32,16 @@ private:
     std::size_t skip_ = 4, at_ = 0;
 };
 
-/// Below the lowest string there is only mains hum, and chords seem to have a deep note of their own.
-inline constexpr double lowestGuitar = 55.0;
-inline constexpr double lowestBass = 25.0;
+/// The pitch of one string in Hz, from a low A on a bass up, or nothing if there is no clear note: also for faint mains
+/// hum and for chords. After McLeod's method. Not for the audio thread.
+[[nodiscard]] std::optional<float> findPitch(std::span<const float> samples, double rate);
 
-/// The pitch of one string in Hz, or nothing if there is no clear note. After McLeod's method. Not for the audio
-/// thread.
-[[nodiscard]] std::optional<float> findPitch(std::span<const float> samples, double rate, double lowest = lowestGuitar);
-
-struct StringTuning
+/// Any note there is, so that every instrument and every tuning works. Tuned to A = 440 Hz.
+struct Note
 {
-    int string = 0;     // 0 is the lowest
+    int number = 69;    // as in MIDI: 69 is that A, and each semitone is one
     float cents = 0.0f; // above or below
 };
-inline constexpr std::array<float, 6> standardTuning{82.4069f, 110.0f, 146.8324f, 195.9977f, 246.9417f, 329.6276f};
-/// Five strings, the lowest one tuned to A or to B.
-inline constexpr std::array<float, 6> bassTuning{27.5f, 30.8677f, 41.2034f, 55.0f, 73.4162f, 97.9989f};
-
-[[nodiscard]] float centsBetween(float hz, float target) noexcept;
-[[nodiscard]] StringTuning nearestString(float hz, std::span<const float> tuning = standardTuning) noexcept;
+[[nodiscard]] float centsFrom(float hz, int number) noexcept;
+[[nodiscard]] Note nearestNote(float hz) noexcept;
 } // namespace rig::dsp

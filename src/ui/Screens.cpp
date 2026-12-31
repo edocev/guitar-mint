@@ -1,7 +1,5 @@
 #include "ui/Screens.h"
 
-#include "dsp/core/Pitch.h"
-
 #include <array>
 #include <cmath>
 
@@ -9,129 +7,75 @@ namespace rig::ui
 {
 namespace
 {
-constexpr std::array<const char*, 6> strings{"E", "A", "D", "G", "B", "E"};
-constexpr std::array<const char*, 6> bassStrings{"A", "B", "E", "A", "D", "G"};
-static_assert(strings.size() == dsp::standardTuning.size() && bassStrings.size() == dsp::bassTuning.size());
+constexpr std::array<const char*, 12> letters{"C", "C", "D", "D", "E", "F", "F", "G", "G", "A", "A", "B"};
+constexpr std::array<bool, 12> sharps{false, true, false, true, false, false, true, false, true, false, true, false};
+
+std::size_t place(const dsp::Note& note) // in the octave, from C
+{
+    return static_cast<std::size_t>(((note.number % 12) + 12) % 12);
+}
+
+juce::String octave(const dsp::Note& note)
+{
+    return juce::String(juce::roundToInt(std::floor(static_cast<float>(note.number) / 12.0f)) - 1);
+}
+
 const juce::Rectangle<int> displayArea(26, 6, 1212, 480);
 constexpr int scaleLeft = 480;
 constexpr int scaleWidth = 680;
 } // namespace
 
-TunerScreen::TunerScreen()
-{
-    for (std::size_t i = 0; i < strings.size(); ++i)
-    {
-        auto key = std::make_unique<Key>(strings[i], Key::Style::raised, 24.0f);
-        key->setToggleable(true);
-        key->onClick = [this, i]
-        {
-            picked_ = !(picked_ && string_ == static_cast<int>(i));
-            setString(static_cast<int>(i));
-            setCents({});
-        };
-        addAndMakeVisible(*key);
-        keys_.push_back(std::move(key));
-    }
-    setBass(false);
-    setString(1);
-}
-
-std::span<const float> TunerScreen::tuning() const noexcept
-{
-    return bass_ ? std::span<const float>(dsp::bassTuning) : std::span<const float>(dsp::standardTuning);
-}
-
-void TunerScreen::setBass(bool bass)
-{
-    const bool change = bass != bass_;
-    bass_ = bass;
-    const std::size_t count = tuning().size();
-    for (std::size_t i = 0; i < keys_.size(); ++i)
-    {
-        keys_[i]->setVisible(i < count);
-        if (i < count)
-        {
-            const char* name = bass ? bassStrings[i] : strings[i];
-            keys_[i]->setButtonText(name);
-            const int number = juce::jmin(bass ? 5 : 6, static_cast<int>(count - i)); // low A and B are one string
-            keys_[i]->setTitle("String " + juce::String(number) + ", " + name);
-        }
-    }
-    if (change)
-    {
-        picked_ = false;
-        setString(1);
-        setCents({});
-    }
-}
-
-void TunerScreen::setString(int index)
-{
-    string_ = juce::jlimit(0, static_cast<int>(tuning().size()) - 1, index);
-    for (std::size_t i = 0; i < keys_.size(); ++i)
-    {
-        keys_[i]->setToggleState(static_cast<int>(i) == string_, juce::dontSendNotification);
-    }
-    repaint();
-}
-
-void TunerScreen::setCents(std::optional<float> cents)
-{
-    if (cents != cents_)
-    {
-        cents_ = cents;
-        repaint();
-    }
-}
-
 void TunerScreen::hear(std::optional<float> hz, float seconds)
 {
+    const std::optional<dsp::Note> before = note_;
     if (!hz)
     {
         sinceNote_ += seconds;
         if (sinceNote_ > 1.5f) // a string fades before one is done reading
         {
-            setCents({});
+            note_.reset();
         }
-        return;
     }
-    const dsp::StringTuning nearest = dsp::nearestString(*hz, tuning());
-    float cents = nearest.cents;
-    if (picked_)
+    else
     {
-        cents = dsp::centsBetween(*hz, tuning()[static_cast<std::size_t>(string_)]);
+        dsp::Note now = dsp::nearestNote(*hz);
+        if (note_ && std::abs(dsp::centsFrom(*hz, note_->number)) < 60.0f)
+        {
+            now = {note_->number, dsp::centsFrom(*hz, note_->number)}; // no flicker halfway between two notes
+        }
+        if (note_ && note_->number == now.number && sinceNote_ < 0.3f && std::abs(now.cents - note_->cents) < 15.0f)
+        {
+            now.cents = note_->cents + (now.cents - note_->cents) * 0.35f;
+        }
+        note_ = now;
+        sinceNote_ = 0.0f;
     }
-    else if (nearest.string != string_)
+    if (note_.has_value() != before.has_value() ||
+        (note_ && (note_->number != before->number || !juce::exactlyEqual(note_->cents, before->cents))))
     {
-        setString(nearest.string);
-        cents_.reset();
+        repaint();
     }
-    const bool steady = cents_ && sinceNote_ < 0.3f && std::abs(cents - *cents_) < 15.0f;
-    setCents(steady ? *cents_ + (cents - *cents_) * 0.35f : cents);
-    sinceNote_ = 0.0f;
+}
+
+juce::String TunerScreen::noteName() const
+{
+    return note_ ? letters[place(*note_)] + juce::String(sharps[place(*note_)] ? "#" : "") + octave(*note_)
+                 : juce::String();
 }
 
 juce::String TunerScreen::verdict() const
 {
-    if (!cents_)
+    if (!note_)
     {
         return "Play a string";
     }
-    const int cents = juce::roundToInt(*cents_);
+    const int cents = juce::roundToInt(note_->cents);
     if (std::abs(cents) <= 2)
     {
         return "In tune";
     }
     return juce::String(std::abs(cents)) + (std::abs(cents) == 1 ? " cent" : " cents") +
            (cents < 0 ? " flat" : " sharp");
-}
-
-void TunerScreen::resized()
-{
-    for (std::size_t i = 0; i < keys_.size(); ++i)
-    {
-        keys_[i]->setBounds(scaleLeft + static_cast<int>(i) * 72, displayArea.getY() + 336, 68, 64);
-    }
 }
 
 void TunerScreen::paint(juce::Graphics& g)
@@ -154,26 +98,40 @@ void TunerScreen::paint(juce::Graphics& g)
                 [](juce::Graphics& p) { glass(p, displayArea.withZeroOrigin().toFloat(), 10.0f, 0.4f); });
 
     g.setColour(colour::onBoard);
-    g.setFont(font(Face::extraCondensed, 800, 420));
-    const auto shown = static_cast<std::size_t>(string_);
-    g.drawText(bass_ ? bassStrings[shown] : strings[shown], displayArea.getX() + 20, displayArea.getY(), 380,
-               displayArea.getHeight(), juce::Justification::centred, false);
+    if (note_)
+    {
+        const juce::Font big = font(Face::extraCondensed, 800, 420);
+        const juce::String letter = letters[place(*note_)];
+        const int width = juce::roundToInt(juce::GlyphArrangement::getStringWidth(big, letter));
+        const int left = displayArea.getX() + 200 - (width + 70) / 2;
+        g.setFont(big);
+        g.drawText(letter, left, displayArea.getY(), width + 10, displayArea.getHeight(),
+                   juce::Justification::centredLeft, false);
+        g.setFont(font(Face::extraCondensed, 800, 130));
+        if (sharps[place(*note_)])
+        {
+            g.drawText("#", left + width + 8, displayArea.getY() + 80, 80, 120, juce::Justification::centredLeft,
+                       false);
+        }
+        g.drawText(octave(*note_), left + width + 8, displayArea.getY() + 270, 80, 120,
+                   juce::Justification::centredLeft, false);
+    }
     g.setFont(font(Face::extraCondensed, 800, 60));
     g.drawText(verdict(), scaleLeft, displayArea.getY() + 90, scaleWidth, 70, juce::Justification::centredLeft, false);
 
     const auto at = [](float cents)
-    { return static_cast<float>(scaleLeft) + 20.0f + (cents + 25.0f) / 50.0f * static_cast<float>(scaleWidth - 40); };
+    { return static_cast<float>(scaleLeft) + 20.0f + (cents + 50.0f) / 100.0f * static_cast<float>(scaleWidth - 40); };
     const auto base = static_cast<float>(displayArea.getY() + 290);
     for (int i = 0; i <= 20; ++i)
     {
         g.fillRect(juce::Rectangle<float>(i == 10 ? 8.0f : 2.0f, i % 5 == 0 ? 56.0f : 34.0f)
-                       .withCentre({at(static_cast<float>(i) * 2.5f - 25.0f), 0.0f})
+                       .withCentre({at(static_cast<float>(i) * 5.0f - 50.0f), 0.0f})
                        .withBottomY(base));
     }
-    if (cents_)
+    if (note_)
     {
-        const bool good = std::abs(juce::roundToInt(*cents_)) <= 2;
-        const float x = at(juce::jlimit(-25.0f, 25.0f, *cents_));
+        const bool good = std::abs(juce::roundToInt(note_->cents)) <= 2;
+        const float x = at(juce::jlimit(-50.0f, 50.0f, note_->cents));
         juce::Path marker;
         marker.addTriangle(x - 15.0f, base - 90.0f, x + 15.0f, base - 90.0f, x, base - 63.0f);
         g.setColour(good ? juce::Colour(0xff4fd07f) : juce::Colour(0xffff6a50));

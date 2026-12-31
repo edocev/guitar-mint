@@ -327,12 +327,10 @@ TEST_CASE("Tuner, settings and mute")
     CHECK(app.key('t'));
     CHECK(app.view.screen() == MainView::Screen::tuner);
     CHECK(app.view.tuner().verdict() == "Play a string");
-    app.view.tuner().setCents(-21.6f);
+    app.view.tuner().hear(82.4069f * std::exp2(-21.6f / 1200.0f), 0.07f);
     CHECK(app.view.tuner().verdict() == "22 cents flat");
-    app.view.tuner().setCents(1.2f);
+    app.view.tuner().hear(110.05f, 0.07f);
     CHECK(app.view.tuner().verdict() == "In tune");
-    app.mouse.click(app.view.tuner().stringKey(3));
-    CHECK(app.view.tuner().string() == 3);
     CHECK(app.key(juce::KeyPress::escapeKey));
     CHECK(app.view.screen() == MainView::Screen::main);
     app.mouse.click(app.view.muteKey());
@@ -417,7 +415,7 @@ TEST_CASE("Pictures of every screen")
     app.view.showScreen(MainView::Screen::settings);
     save(app.picture(), "settings");
     app.view.showScreen(MainView::Screen::tuner);
-    app.view.tuner().setCents(-22.0f);
+    app.view.tuner().hear(46.0f, 0.07f);
     save(app.picture(), "tuner");
     app.view.showChannel(engine::Channel::mic);
     save(app.picture(), "mic");
@@ -579,18 +577,27 @@ TEST_CASE("Starting with the computer is one file that comes and goes")
     CHECK_FALSE(autostart.on());
 }
 
-TEST_CASE("The tuner follows the string that is played, or keeps to the one picked")
+TEST_CASE("The tuner names any note by itself, for every instrument and tuning")
 {
-    App app;
-    app.view.showScreen(MainView::Screen::tuner);
-    TunerScreen& tuner = app.view.tuner();
-    tuner.hear(196.0f, 0.07f);
-    CHECK(tuner.string() == 3);
-    CHECK(tuner.verdict() == "In tune");
-    app.mouse.click(tuner.stringKey(0));
-    CHECK(tuner.picked());
+    TunerScreen tuner;
+    CHECK(tuner.noteName().isEmpty());
+    for (const auto& [hz, name] : {std::pair{27.5f, "A0"},
+                                   {30.868f, "B0"},
+                                   {41.203f, "E1"},
+                                   {46.249f, "F#1"},
+                                   {55.0f, "A1"},
+                                   {73.416f, "D2"},
+                                   {82.407f, "E2"},
+                                   {97.999f, "G2"},
+                                   {138.591f, "C#3"},
+                                   {329.628f, "E4"}})
+    {
+        tuner.hear(hz, 0.07f);
+        CHECK(tuner.noteName() == name);
+        CHECK(tuner.verdict() == "In tune");
+    }
     tuner.hear(83.5f, 0.07f);
-    CHECK(tuner.string() == 0);
+    CHECK(tuner.noteName() == "E2");
     CHECK(tuner.verdict() == "23 cents sharp");
     for (int i = 0; i < 10; ++i)
     {
@@ -602,8 +609,19 @@ TEST_CASE("The tuner follows the string that is played, or keeps to the one pick
         tuner.hear({}, 0.07f);
     }
     CHECK(tuner.verdict() == "Play a string");
-    app.mouse.click(tuner.stringKey(0));
-    CHECK_FALSE(tuner.picked());
+}
+
+TEST_CASE("Halfway between two notes the tuner does not flicker")
+{
+    TunerScreen tuner;
+    const auto play = [&tuner](float cents) { tuner.hear(110.0f * std::exp2(cents / 1200.0f), 0.07f); };
+    play(48.0f);
+    play(52.0f);
+    CHECK(tuner.noteName() == "A2");
+    play(65.0f);
+    CHECK(tuner.noteName() == "A#2");
+    play(52.0f);
+    CHECK(tuner.noteName() == "A#2");
 }
 
 TEST_CASE("Choosing your own amp without a file asks for one and keeps the amp in use")
@@ -654,26 +672,4 @@ TEST_CASE("The bass amp has its own controls, and its switches are one undo step
     app.view.presets().setSelectedId(1, juce::sendNotificationSync);
     CHECK_FALSE(amp.dial(5).isVisible());
     CHECK(amp.dial(0).getWidth() == 108);
-}
-
-TEST_CASE("With the bass amp the tuner knows a five string in A and in B")
-{
-    App app;
-    TunerScreen& tuner = app.view.tuner();
-    app.view.presets().setSelectedId(6, juce::sendNotificationSync);
-    app.view.showScreen(MainView::Screen::tuner);
-    tuner.hear(30.87f, 0.07f);
-    CHECK(tuner.string() == 1);
-    CHECK(tuner.verdict() == "In tune");
-    CHECK(tuner.stringKey(1).getButtonText() == "B");
-    tuner.hear(97.0f, 0.07f);
-    CHECK(tuner.string() == 5);
-    CHECK(tuner.stringKey(5).getButtonText() == "G");
-    tuner.hear(27.5f, 0.07f);
-    CHECK(tuner.string() == 0);
-    CHECK(tuner.verdict() == "In tune");
-    CHECK(tuner.stringKey(0).getButtonText() == "A");
-    save(app.picture(), "bass-tuner");
-    app.model.undo();
-    CHECK(tuner.stringKey(0).getButtonText() == "E");
 }

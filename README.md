@@ -4,7 +4,7 @@ A Linux app that turns an audio interface into a guitar pedalboard, or into a cl
 
 **Guitar:** eight pedals in any order before and after the amp, four amps with one for bass, three cabinets, your own
 [Neural Amp Modeler](https://www.neuralampmodeler.com) captures and speaker recordings, six presets, tuner for
-guitar and bass.
+every instrument and tuning.
 
 **Mic:** noise filter, low cut, gate, compressor, EQ, de-esser and reverb. Calls see it as a mic named "Processed mic".
 

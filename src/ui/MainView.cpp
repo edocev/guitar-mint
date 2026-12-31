@@ -134,7 +134,6 @@ void MainView::sync(bool animate)
 {
     board_.sync(animate);
     desk_.sync(animate);
-    tuner_.setBass(app::amps()[model_.rig().amp].look == app::AmpLook::bass);
     presets_.setSelectedId(static_cast<int>(model_.rig().preset) + 1, juce::dontSendNotification);
     if (sound_ != nullptr)
     {
@@ -443,8 +442,7 @@ void MainView::tick(float seconds)
     }
     if (demo_ && tuner_.isVisible())
     {
-        constexpr std::array<float, 6> demoCents{-14, -22, 0, 9, 0, -6};
-        tuner_.setCents(demoCents[static_cast<std::size_t>(tuner_.string())]);
+        tuner_.hear(108.6f, seconds); // an A, 22 cents flat
     }
 }
 

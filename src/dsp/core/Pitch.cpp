@@ -1,5 +1,6 @@
 #include "dsp/core/Pitch.h"
 
+#include <complex>
 #include <vector>
 
 namespace rig::dsp
@@ -46,11 +47,41 @@ bool PitchTap::read(std::array<float, window>& to) const noexcept
     return now >= end && now - end < size - window; // otherwise the writer has caught up with us
 }
 
-std::optional<float> findPitch(std::span<const float> samples, double rate, double lowest)
+namespace
+{
+/// The size of one sine in the sound, faded at both ends so that its neighbours do not count.
+double strength(std::span<const float> samples, double rate, double hz)
+{
+    std::complex<double> sum = 0.0;
+    const auto length = static_cast<double>(samples.size());
+    for (std::size_t i = 0; i < samples.size(); ++i)
+    {
+        const auto t = static_cast<double>(i);
+        const double fade = 1.0 - std::cos(2.0 * std::numbers::pi * t / length);
+        sum += static_cast<double>(samples[i]) * std::polar(fade, -2.0 * std::numbers::pi * hz * t / rate);
+    }
+    return 2.0 * std::abs(sum) / length;
+}
+
+bool isNote(std::span<const float> samples, double rate, double hz, double loudness)
+{
+    for (const double mains : {50.0, 60.0, 100.0, 120.0, 150.0, 180.0}) // all more than 30 cents from a note in tune
+    {
+        if (loudness < 0.003 && std::fabs(hz / mains - 1.0) < 0.007) // -50 dB
+        {
+            return false;
+        }
+    }
+    // Strings that sound together repeat at a low pitch which none of them plays.
+    return strength(samples, rate, hz) > 0.01 * loudness;
+}
+} // namespace
+
+std::optional<float> findPitch(std::span<const float> samples, double rate)
 {
     const std::size_t half = samples.size() / 2;
     const auto shortest = static_cast<std::size_t>(rate / 1000.0);
-    const auto longest = std::min(half, static_cast<std::size_t>(rate / lowest));
+    const auto longest = std::min(half, static_cast<std::size_t>(rate / 25.0));
     double energy = 0.0;
     for (const float s : samples)
     {
@@ -99,30 +130,36 @@ std::optional<float> findPitch(std::span<const float> samples, double rate, doub
         const double after = likeness[lag + 1];
         if (here > 0.93 * best && here >= before && here > after)
         {
-            const double curve = before - 2.0 * here + after;
-            const double shift = curve < 0.0 ? 0.5 * (before - after) / curve : 0.0;
-            return static_cast<float>(rate / (static_cast<double>(lag) + shift));
+            const double loudness = std::sqrt(energy / static_cast<double>(samples.size()));
+            std::size_t at = lag;
+            // On a thick string the octave can drown its own lowest tone. Then there is something at half the pitch,
+            // and at one and a half: more than another string gives that only rings along.
+            const double below = 0.5 * rate / static_cast<double>(lag);
+            if (2 * lag + 2 < longest && strength(samples, rate, below) > 0.08 * loudness &&
+                strength(samples, rate, 3.0 * below) > 0.04 * loudness)
+            {
+                const auto from = likeness.begin() + static_cast<std::ptrdiff_t>(2 * lag - 2);
+                at = static_cast<std::size_t>(std::max_element(from, from + 5) - likeness.begin());
+            }
+            const double left = likeness[at - 1];
+            const double right = likeness[at + 1];
+            const double curve = left - 2.0 * likeness[at] + right;
+            const double shift = curve < 0.0 ? std::clamp(0.5 * (left - right) / curve, -1.0, 1.0) : 0.0;
+            const double hz = rate / (static_cast<double>(at) + shift);
+            return isNote(samples, rate, hz, loudness) ? std::optional(static_cast<float>(hz)) : std::nullopt;
         }
     }
     return std::nullopt;
 }
 
-float centsBetween(float hz, float target) noexcept
+float centsFrom(float hz, int number) noexcept
 {
-    return 1200.0f * std::log2(hz / target);
+    return 1200.0f * std::log2(hz / 440.0f) - 100.0f * static_cast<float>(number - 69);
 }
 
-StringTuning nearestString(float hz, std::span<const float> tuning) noexcept
+Note nearestNote(float hz) noexcept
 {
-    StringTuning best{0, centsBetween(hz, tuning[0])};
-    for (std::size_t i = 1; i < tuning.size(); ++i)
-    {
-        const float cents = centsBetween(hz, tuning[i]);
-        if (std::fabs(cents) < std::fabs(best.cents))
-        {
-            best = {static_cast<int>(i), cents};
-        }
-    }
-    return best;
+    const int number = 69 + static_cast<int>(std::lround(12.0f * std::log2(hz / 440.0f)));
+    return {number, centsFrom(hz, number)};
 }
 } // namespace rig::dsp

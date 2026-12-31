@@ -10,7 +10,7 @@ Stop for approval after each phase.
 - [x] **4. Guitar effects:** eight pedals, amps, cabinets, captures, speaker recordings, tuner
 - [x] **5. Mic channel:** virtual mic, eight sections, mute, hear myself, Guitar/Mic switch
 - [x] **6. Presets and interface:** saved sounds, undo, panel icon, start with the computer
-- [x] **Bass:** amp with blend, growl and bite, 4x10 cabinet, preset, tuner strings
+- [x] **Bass:** amp with blend, growl and bite, 4x10 cabinet, preset, tuner that knows every note
 - [ ] **7. Listening and long runs:** [checklist](LISTENING.md), 30 minutes of playing
 - [ ] **8. Publish:** repository, first CI run
 

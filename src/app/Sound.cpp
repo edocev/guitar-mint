@@ -207,9 +207,6 @@ float Sound::takeOutputPeak() noexcept
 std::optional<float> Sound::pitch() const
 {
     std::array<float, dsp::PitchTap::window> window{};
-    const bool low = model_ != nullptr && amps()[model_->rig().amp].look == AmpLook::bass;
-    return guitar_.tuner().read(window)
-               ? dsp::findPitch(window, guitar_.tuner().rate(), low ? dsp::lowestBass : dsp::lowestGuitar)
-               : std::nullopt;
+    return guitar_.tuner().read(window) ? dsp::findPitch(window, guitar_.tuner().rate()) : std::nullopt;
 }
 } // namespace rig::app
