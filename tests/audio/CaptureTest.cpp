@@ -15,6 +15,12 @@ using namespace rig::test;
 
 #if defined(__SANITIZE_ADDRESS__)
 #define RIG_COUNTS_MEMORY 0
+#elif defined(__has_feature)
+#if __has_feature(realtime_sanitizer) // watches memory requests itself
+#define RIG_COUNTS_MEMORY 0
+#else
+#define RIG_COUNTS_MEMORY 1
+#endif
 #else
 #define RIG_COUNTS_MEMORY 1
 #endif
