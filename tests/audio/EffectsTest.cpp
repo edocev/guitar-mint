@@ -1,5 +1,6 @@
 #include "Signals.h"
 #include "dsp/amp/Amp.h"
+#include "dsp/amp/BassAmp.h"
 #include "dsp/effects/Dirt.h"
 #include "dsp/effects/Dynamics.h"
 #include "dsp/effects/Movement.h"
@@ -52,6 +53,18 @@ std::vector<Subject> subjects()
         {"british amp", amp(dsp::AmpVoice::british), zero, noon, ten, 0.5f},
         {"american amp", amp(dsp::AmpVoice::american), zero, noon, ten, 0.5f},
         {"modern amp", amp(dsp::AmpVoice::modern), zero, noon, ten, 0.5f},
+        {"bass amp",
+         of(type_identity<dsp::BassAmp>{}),
+         std::vector<float>(10, 0.0f),
+         {3, 5, 5, 5, 6, 5, 3, 4, 0, 1},
+         {10, 10, 10, 10, 10, 10, 10, 10, 1, 1},
+         0.5f},
+        {"bass amp, clean side", // full blend leaves it out
+         of(type_identity<dsp::BassAmp>{}),
+         {0, 0, 0, 0, 10, 0, 0, 10, 0, 0},
+         {3, 5, 5, 5, 6, 0, 3, 4, 0, 1},
+         {10, 10, 10, 10, 10, 0, 10, 10, 1, 1},
+         0.5f},
     };
 }
 } // namespace

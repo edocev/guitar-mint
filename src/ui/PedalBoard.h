@@ -56,7 +56,8 @@ public:
     std::function<void()> onOpenCapture,
         onOpenCabinet; // choosing the player's own when there is no file yet, or another
     [[nodiscard]] Footswitch& footswitch() noexcept { return switch_; }
-    [[nodiscard]] Dial& dial(std::size_t i) { return *dials_.at(i); }
+    [[nodiscard]] Dial& dial(std::size_t control) { return *dials_.at(control); }
+    [[nodiscard]] Key& option(std::size_t control) { return *options_.at(control); } // growl and bite
     [[nodiscard]] DropDown& amps() noexcept { return amp_; }
     [[nodiscard]] DropDown& cabinets() noexcept { return cabinet_; }
 
@@ -71,7 +72,8 @@ private:
     app::RigModel& model_;
     juce::String captureFile_, cabinetFile_;
     DropDown amp_, cabinet_;
-    std::vector<std::unique_ptr<Dial>> dials_;
+    std::map<std::size_t, std::unique_ptr<Dial>> dials_; // by control
+    std::map<std::size_t, std::unique_ptr<Key>> options_;
     Footswitch switch_;
     app::AmpLook look_ = app::AmpLook::capture;
     float level_ = 0.0f;

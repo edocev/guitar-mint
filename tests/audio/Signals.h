@@ -29,12 +29,11 @@ inline std::vector<float> sine(double rate, double hz, float level, double secon
 }
 
 /// Plucked strings (Karplus-Strong), about as loud as a guitar with sensible gain on an audio interface.
-inline std::vector<float> guitar(double rate, double seconds)
+inline std::vector<float> plucked(double rate, double seconds, const std::vector<double>& notes)
 {
     std::vector<float> out(static_cast<std::size_t>(rate * seconds), 0.0f);
     std::mt19937 random(3);
     std::uniform_real_distribution<float> noise(-1.0f, 1.0f);
-    const std::vector<double> notes{82.41, 110.0, 164.81, 196.0, 246.94, 329.63, 146.83, 123.47};
     const auto spacing = static_cast<std::size_t>(rate * 0.4);
     for (std::size_t n = 0; n * spacing < out.size(); ++n)
     {
@@ -56,6 +55,16 @@ inline std::vector<float> guitar(double rate, double seconds)
         }
     }
     return out;
+}
+
+inline std::vector<float> guitar(double rate, double seconds)
+{
+    return plucked(rate, seconds, {82.41, 110.0, 164.81, 196.0, 246.94, 329.63, 146.83, 123.47});
+}
+
+inline std::vector<float> bass(double rate, double seconds) // a five string, from the low B
+{
+    return plucked(rate, seconds, {30.87, 41.2, 61.74, 55.0, 73.42, 98.0});
 }
 
 inline float peak(std::span<const float> samples)

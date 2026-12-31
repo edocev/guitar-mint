@@ -1,5 +1,5 @@
 add_library(rig_dsp STATIC dsp/core/Limiter.cpp dsp/core/Pitch.cpp dsp/core/SampleFormat.cpp dsp/core/Sanitise.cpp
-  dsp/amp/Amp.cpp dsp/amp/Cabinet.cpp dsp/effects/Dirt.cpp dsp/effects/Dynamics.cpp dsp/effects/Movement.cpp
+  dsp/amp/Amp.cpp dsp/amp/BassAmp.cpp dsp/amp/Cabinet.cpp dsp/effects/Dirt.cpp dsp/effects/Dynamics.cpp dsp/effects/Movement.cpp
   dsp/effects/Space.cpp dsp/voice/Voice.cpp)
 target_include_directories(rig_dsp PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(rig_dsp PRIVATE rnnoise rig_warnings)

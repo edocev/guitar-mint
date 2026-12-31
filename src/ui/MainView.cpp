@@ -134,6 +134,7 @@ void MainView::sync(bool animate)
 {
     board_.sync(animate);
     desk_.sync(animate);
+    tuner_.setBass(app::amps()[model_.rig().amp].look == app::AmpLook::bass);
     presets_.setSelectedId(static_cast<int>(model_.rig().preset) + 1, juce::dontSendNotification);
     if (sound_ != nullptr)
     {

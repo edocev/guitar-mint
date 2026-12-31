@@ -51,12 +51,18 @@ int main(int count, char** arguments)
 {
     constexpr double rate = 48000.0;
     constexpr std::size_t block = 64;
-    const std::vector<float> input = guitar(rate, 6.4);
-    std::printf("%-18s peak %6.1f dB  rms %6.1f dB\n", "guitar", static_cast<double>(decibels(peak(input))),
-                static_cast<double>(decibels(rms(input))));
+    const std::vector<float> strings = guitar(rate, 6.4);
+    const std::vector<float> bassStrings = bass(rate, 6.4);
+    for (const auto* played : {&strings, &bassStrings})
+    {
+        std::printf("%-18s peak %6.1f dB  rms %6.1f dB\n", played == &strings ? "guitar" : "bass",
+                    static_cast<double>(decibels(peak(*played))), static_cast<double>(decibels(rms(*played))));
+    }
     app::RigModel model;
     const auto render = [&](const std::string& name)
     {
+        const bool low = app::amps()[model.rig().amp].look == app::AmpLook::bass;
+        const std::vector<float>& input = low ? bassStrings : strings;
         engine::GuitarEngine engine;
         app::apply(model.rig(), engine.rack());
         engine.setVolume(50.0f);
@@ -94,7 +100,7 @@ int main(int count, char** arguments)
         model.loadPreset(p);
         render(std::string(app::presetNames()[p]));
     }
-    for (std::size_t amp = 0; amp < 3; ++amp)
+    for (std::size_t amp = 0; amp < 4; ++amp)
     {
         for (const app::EffectSpec& spec : app::effects())
         {
@@ -104,7 +110,7 @@ int main(int count, char** arguments)
             }
         }
         model.selectAmp(amp);
-        model.selectCabinet(amp == 1 ? 1 : 0);
+        model.selectCabinet(amp == 1 ? 1 : amp == 3 ? 2 : 0);
         for (std::size_t c = 0; c < app::ampControlCount; ++c)
         {
             model.setAmpValue(c, app::ampControls()[c].initial);

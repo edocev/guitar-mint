@@ -7,7 +7,7 @@ Reference: `mockup.html` (fake data, no sound). Guitar gear lends material, type
 - **Paint means something.** Dirt `#bf411d`, movement `#e3b23c`, space `#235d71`, utility `#dcded8`. The paint never changes: only the lamp shows on or off.
 - **Type:** Sofia Sans throughout. Extra Condensed 800 for names, Condensed for control labels, normal width for sentences.
 - **Footswitches** are round sprung metal buttons in a hex nut, each with its own lamp. They act on the way down, stay down while held and spring back.
-- **Amps:** each type has its own cabinet, faceplate, knobs and valve window: British green and brass, American sand and ivory, Modern black steel and aluminium. A loaded capture gets plain brushed metal. The amp's name is also its menu. Presets bring their own amp.
+- **Amps:** each type has its own cabinet, faceplate, knobs and valve window: British green and brass, American sand and ivory, Modern black steel and aluminium, Bass blue and zinc behind punched steel. A loaded capture gets plain brushed metal. The amp's name is also its menu. Presets bring their own amp.
 - **Glass** goes where gear has it: meters, valve window, lamp lenses, displays, the mic banner. Menus are smoked glass because they float over the pedals.
 - **Never:** glass on pedals or panels, neon, glow without a light source, pill buttons, fake screws, wood or scratches, or another brand's look.
 

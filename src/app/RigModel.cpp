@@ -41,7 +41,7 @@ std::array<RigModel::Preset, presetCount> RigModel::factoryPresets()
     base.after = {chorus, echo, reverb};
     base.values = defaults<effectCount>(effects());
     const auto make = [&base](std::initializer_list<EffectId> on, std::size_t amp, std::size_t cabinet,
-                              std::array<float, ampControlCount> ampValues,
+                              std::initializer_list<float> ampValues, // the rest start as usual
                               std::initializer_list<std::pair<EffectId, ControlValues>> values)
     {
         Preset preset = base;
@@ -55,7 +55,11 @@ std::array<RigModel::Preset, presetCount> RigModel::factoryPresets()
         }
         preset.amp = amp;
         preset.cabinet = cabinet;
-        preset.ampValues = ampValues;
+        for (std::size_t c = 0; c < ampControlCount; ++c)
+        {
+            preset.ampValues[c] = ampControls()[c].initial;
+        }
+        std::ranges::copy(ampValues, preset.ampValues.begin());
         return preset;
     };
     return {{
@@ -65,6 +69,7 @@ std::array<RigModel::Preset, presetCount> RigModel::factoryPresets()
         make({gate, chorus, echo, reverb}, 1, 1, {2.5f, 4.5f, 5, 6, 7},
              {{chorus, {0.3f, 6, 5}}, {echo, {620, 6, 5.5f}}, {reverb, {9, 4, 6.5f}}}),
         make({gate, wah, reverb}, 1, 1, {3, 4, 6.5f, 7, 6.5f}, {{wah, {7.5f, 7, 9}}, {reverb, {2, 6, 1.5f}}}),
+        make({gate}, 3, 2, {3, 6, 4.5f, 6, 6, 5, 3, 5, 0, 1}, {{gate, {1.5f, 200}}}),
     }};
 }
 

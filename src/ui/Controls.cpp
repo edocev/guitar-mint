@@ -150,7 +150,8 @@ void Dial::paintRotary(juce::Graphics& g, float proportion)
 {
     const bool amp = style_ == Style::amp;
     const juce::Rectangle<int> area = getLocalBounds();
-    const float size = amp ? 108.0f : juce::jmin(56.0f, static_cast<float>(getWidth()));
+    const float size =
+        amp ? juce::jmin(108.0f, static_cast<float>(getWidth())) : juce::jmin(56.0f, static_cast<float>(getWidth()));
     const float unit = size / 100.0f; // the drawing is designed on a 100 unit square
     const juce::Point<float> centre(static_cast<float>(getWidth()) / 2.0f, size / 2.0f + (amp ? 8.0f : 0.0f));
     const float radius = unit * (amp ? 0.92f : 1.0f);
@@ -161,9 +162,15 @@ void Dial::paintRotary(juce::Graphics& g, float proportion)
                    b.setColour(ink_);
                    if (amp)
                    {
-                       b.setFont(font(Face::condensed, 600, 14.0f * unit));
+                       b.setFont(font(Face::condensed, 600, juce::jmax(12.0f, 14.0f * unit)));
                        for (int n = 0; n <= 10; ++n)
                        {
+                           if (size < 100.0f && n % 5 != 0) // small dials stand close together
+                           {
+                               const float at = static_cast<float>(n) / 10.0f;
+                               b.drawLine({onArc(centre, at, 40.0f * unit), onArc(centre, at, 46.0f * unit)}, 1.5f);
+                               continue;
+                           }
                            b.drawText(juce::String(n),
                                       disc(onArc(centre, static_cast<float>(n) / 10.0f, 47.0f * unit), 12.0f),
                                       juce::Justification::centred, false);

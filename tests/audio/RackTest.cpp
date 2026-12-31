@@ -3,6 +3,7 @@
 
 #include <atomic>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <functional>
 #include <limits>
 #include <thread>
@@ -49,10 +50,15 @@ void everythingOn(engine::Rack& rack)
 TEST_CASE("The whole board sounds the same at every block size")
 {
     const std::vector<float> input = guitar(48000.0, 0.8);
-    const auto play = [&input](std::size_t block)
+    const bool bassAmp = GENERATE(false, true);
+    const auto play = [&input, bassAmp](std::size_t block)
     {
         engine::GuitarEngine engine;
         everythingOn(engine.rack());
+        if (bassAmp)
+        {
+            engine.rack().setAmp(true, engine::AmpChoice::bass, engine::CabinetChoice::bass4x10);
+        }
         ready(engine, block);
         return run(engine, input, block).left;
     };
@@ -104,6 +110,20 @@ TEST_CASE("Switching pedals, moving knobs, amps and the order never clicks")
     changes.push_back({"amp type", british4x12, [](engine::Rack& r) { r.setAmp(true, modern, closed4x12); }, 2.5f});
     changes.push_back({"cabinet", british4x12, [](engine::Rack& r) { r.setAmp(true, british, open1x12); }, 2.5f});
     changes.push_back({"amp gain", british4x12, [](engine::Rack& r) { r.setAmp(0, 10.0f); }, 2.5f});
+    const auto bassAmp = [](engine::Rack& r) { r.setAmp(true, bass, bass4x10); };
+    changes.push_back({"to the bass amp", british4x12, bassAmp, 2.5f});
+    changes.push_back({"from the bass amp", bassAmp, british4x12, 2.5f});
+    for (std::size_t c = 0; c < engine::ampControls; ++c)
+    {
+        const float top = c >= 8 ? 1.0f : 10.0f; // growl and bite are switches
+        changes.push_back({"bass amp up", bassAmp, [c, top](engine::Rack& r) { r.setAmp(c, top); }, 2.5f});
+        const auto turnedUp = [bassAmp, c, top](engine::Rack& r)
+        {
+            bassAmp(r);
+            r.setAmp(c, top);
+        };
+        changes.push_back({"bass amp down", turnedUp, [c](engine::Rack& r) { r.setAmp(c, 0.0f); }, 2.5f});
+    }
     changes.push_back({"order", [](engine::Rack& r) { everythingOn(r); },
                        [](engine::Rack& r) { r.setOrder(std::array{reverb, drive}, std::array{gate}); }, 2.5f});
 
@@ -145,10 +165,15 @@ TEST_CASE("Pedals that are off change nothing")
 
 TEST_CASE("The board recovers from broken input and stays below the ceiling")
 {
+    const bool bassAmp = GENERATE(false, true);
     for (const double rate : {44100.0, 48000.0, 96000.0, 192000.0})
     {
         engine::GuitarEngine engine;
         everythingOn(engine.rack());
+        if (bassAmp)
+        {
+            engine.rack().setAmp(true, engine::AmpChoice::bass, engine::CabinetChoice::bass4x10);
+        }
         for (const PedalId id : all)
         {
             for (std::size_t c = 0; c < 3; ++c)

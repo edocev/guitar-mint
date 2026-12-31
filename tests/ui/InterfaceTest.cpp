@@ -612,14 +612,65 @@ TEST_CASE("Choosing your own amp without a file asks for one and keeps the amp i
     AmpPanel& amp = app.view.board().amp();
     int asked = 0;
     amp.onOpenCapture = [&asked] { ++asked; };
-    amp.amps().setSelectedId(4, juce::sendNotificationSync);
+    amp.amps().setSelectedId(5, juce::sendNotificationSync);
     CHECK(asked == 1);
     CHECK(app.model.rig().amp == 0);
     amp.showFiles("Plexi", {});
-    CHECK(amp.amps().getItemText(3) == "Plexi");
-    amp.amps().setSelectedId(4, juce::sendNotificationSync);
-    CHECK(app.model.rig().amp == 3);
+    CHECK(amp.amps().getItemText(4) == "Plexi");
+    amp.amps().setSelectedId(5, juce::sendNotificationSync);
+    CHECK(app.model.rig().amp == 4);
     amp.amps().setSelectedId(100, juce::sendNotificationSync);
     CHECK(asked == 2);
-    CHECK(app.model.rig().amp == 3);
+    CHECK(app.model.rig().amp == 4);
+}
+
+TEST_CASE("The bass amp has its own controls, and its switches are one undo step each")
+{
+    App app;
+    AmpPanel& amp = app.view.board().amp();
+    CHECK_FALSE(amp.dial(5).isVisible());
+    CHECK_FALSE(amp.option(8).isVisible());
+    app.view.presets().setSelectedId(6, juce::sendNotificationSync);
+    CHECK(app::amps()[app.model.rig().amp].look == app::AmpLook::bass);
+    CHECK(app::cabinets()[app.model.rig().cabinet] == "4x10 bass");
+    int right = 0;
+    for (const std::size_t i : app::amps()[app.model.rig().amp].dials)
+    {
+        CHECK(amp.dial(i).isVisible());
+        CHECK(amp.dial(i).getX() >= right);
+        CHECK(amp.dial(i).getWidth() >= 70);
+        right = amp.dial(i).getRight();
+    }
+    CHECK(amp.option(8).getX() >= right);
+    CHECK(amp.option(9).getToggleState());
+    app.mouse.click(amp.option(8));
+    app.mouse.click(amp.option(8));
+    app.mouse.click(amp.option(8));
+    CHECK(app.model.rig().ampValues[8] == 1.0f);
+    CHECK(amp.option(8).getToggleState());
+    app.model.undo();
+    CHECK(app.model.rig().ampValues[8] == 0.0f);
+    save(app.picture(), "bass");
+    app.view.presets().setSelectedId(1, juce::sendNotificationSync);
+    CHECK_FALSE(amp.dial(5).isVisible());
+    CHECK(amp.dial(0).getWidth() == 108);
+}
+
+TEST_CASE("With the bass amp the tuner has five bass strings")
+{
+    App app;
+    TunerScreen& tuner = app.view.tuner();
+    app.view.presets().setSelectedId(6, juce::sendNotificationSync);
+    app.view.showScreen(MainView::Screen::tuner);
+    tuner.hear(30.87f, 0.07f);
+    CHECK(tuner.string() == 0);
+    CHECK(tuner.verdict() == "In tune");
+    CHECK(tuner.stringKey(0).getButtonText() == "B");
+    tuner.hear(97.0f, 0.07f);
+    CHECK(tuner.string() == 4);
+    CHECK_FALSE(tuner.stringKey(5).isVisible());
+    save(app.picture(), "bass-tuner");
+    app.model.undo();
+    CHECK(tuner.stringKey(5).isVisible());
+    CHECK(tuner.stringKey(0).getButtonText() == "E");
 }

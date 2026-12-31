@@ -16,6 +16,16 @@ Tests measure levels, clicks, pitch and delay. They cannot tell whether it sound
 - [ ] Tuner against one you trust, on all six strings.
 - [ ] A `.nam` capture and a speaker recording of your own.
 
+## Bass
+Preset "Metal bass", headphones that reach low, interface gain so that hard playing stays below the red.
+- [ ] Is the drive small enough? Gain from 0 to 10, with Blend at 5.
+- [ ] Blend from 0 to 10 on the lowest string. Do the lows stay solid all the way?
+- [ ] Voice at 0 (tight) and 10 (raw). Which one cuts through a drum track?
+- [ ] Growl and Bite, on and off. Too boomy, too clanky?
+- [ ] Comp at 0, 5 and 10. Are fast notes even, without pumping?
+- [ ] Fast picking: does the gate cut anything off?
+- [ ] Tuner on every string, also tuned down.
+
 ## Mic
 - [ ] In a test call choose "Processed mic". Record yourself: natural, or watery and cut off?
 - [ ] Type on the keyboard while quiet and while speaking.

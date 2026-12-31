@@ -104,6 +104,8 @@ TEST_CASE("Playing never asks the system for memory")
     engine.rack().setOrder(std::array{reverb, echo}, std::array{gate, wah, drive, fuzz, chorus, phaser});
     CHECK(play() == 0);
     using enum engine::AmpChoice;
+    engine.rack().setAmp(true, bass, engine::CabinetChoice::bass4x10);
+    CHECK(play() == 0);
     for (const char* name : {"wavenet_a1_standard.nam", "A2.nam", "lstm.nam"})
     {
         INFO(name);

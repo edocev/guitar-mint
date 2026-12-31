@@ -32,10 +32,11 @@ private:
 enum class CabinetVoice : std::uint8_t
 {
     closed4x12,
-    open1x12
+    open1x12,
+    bass4x10
 };
 
-/// The two built-in cabinets, made of filters. No recordings, so nothing to license.
+/// The built-in cabinets, made of filters. No recordings, so nothing to license.
 class Cabinet
 {
 public:

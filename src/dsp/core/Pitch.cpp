@@ -46,11 +46,11 @@ bool PitchTap::read(std::array<float, window>& to) const noexcept
     return now >= end && now - end < size - window; // otherwise the writer has caught up with us
 }
 
-std::optional<float> findPitch(std::span<const float> samples, double rate)
+std::optional<float> findPitch(std::span<const float> samples, double rate, double lowest)
 {
     const std::size_t half = samples.size() / 2;
     const auto shortest = static_cast<std::size_t>(rate / 1000.0);
-    const auto longest = std::min(half, static_cast<std::size_t>(rate / 55.0));
+    const auto longest = std::min(half, static_cast<std::size_t>(rate / lowest));
     double energy = 0.0;
     for (const float s : samples)
     {
@@ -112,12 +112,12 @@ float centsBetween(float hz, float target) noexcept
     return 1200.0f * std::log2(hz / target);
 }
 
-StringTuning nearestString(float hz) noexcept
+StringTuning nearestString(float hz, std::span<const float> tuning) noexcept
 {
-    StringTuning best{0, centsBetween(hz, standardTuning[0])};
-    for (std::size_t i = 1; i < standardTuning.size(); ++i)
+    StringTuning best{0, centsBetween(hz, tuning[0])};
+    for (std::size_t i = 1; i < tuning.size(); ++i)
     {
-        const float cents = centsBetween(hz, standardTuning[i]);
+        const float cents = centsBetween(hz, tuning[i]);
         if (std::fabs(cents) < std::fabs(best.cents))
         {
             best = {static_cast<int>(i), cents};

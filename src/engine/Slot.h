@@ -17,7 +17,7 @@ namespace rig::engine
 class Slot
 {
 public:
-    static constexpr std::size_t mostControls = 5;
+    static constexpr std::size_t mostControls = 10;
 
     /// Before any thread runs.
     void fill(std::unique_ptr<dsp::Effect> effect, std::initializer_list<float> start)

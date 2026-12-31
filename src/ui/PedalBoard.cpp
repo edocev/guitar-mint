@@ -22,7 +22,7 @@ struct AmpStyle
 const AmpStyle& styleOf(app::AmpLook look)
 {
     using C = juce::Colour;
-    static const std::array<AmpStyle, 4> styles{{
+    static const std::array<AmpStyle, 5> styles{{
         {C(0xff2f6148),
          C(0xffd8b56a),
          C(0xfff4ebd3),
@@ -44,6 +44,13 @@ const AmpStyle& styleOf(app::AmpLook look)
          C(0xfff4f5f1),
          C(0xfff4f5f1),
          {C(0xfffbfcfc), C(0xff6b7276), C(0xfffbfcfc), C(0xff858c90), C(0xffc22d14), C(0xff3d4245), {}}},
+        {C(0xff33475a),
+         C(0xffc9cfd1),
+         C(0xffdfe2e0),
+         C(0xffaeb4b2),
+         colour::ink,
+         C(0xfff2f5f6),
+         {C(0xff3c4144), C(0xff0d0f10), C(0xff565c60), C(0xff1b1e20), C(0xfffbfbf5), C(0xff0a0c0c), {}}},
         {C(0xffb9bcb6), C(0x00000000), C(0x00000000), C(0x00000000), colour::ink, colour::ink, {}},
     }};
     return styles[static_cast<std::size_t>(look)];
@@ -198,13 +205,32 @@ AmpPanel::AmpPanel(app::RigModel& model)
     };
     addAndMakeVisible(amp_);
     addAndMakeVisible(cabinet_);
-    for (std::size_t i = 0; i < app::ampControlCount; ++i)
+    for (const app::AmpSpec& amp : app::amps())
     {
-        auto dial = std::make_unique<Dial>(app::ampControls()[i], Dial::Style::amp);
-        dial->onTurn = [this, i](float v) { model_.setAmpValue(i, v); };
-        dial->onGestureEdge = [this] { model_.endGesture(); };
-        addAndMakeVisible(*dial);
-        dials_.push_back(std::move(dial));
+        for (const std::size_t i : amp.dials)
+        {
+            if (dials_.contains(i))
+            {
+                continue;
+            }
+            auto dial = std::make_unique<Dial>(app::ampControls()[i], Dial::Style::amp);
+            dial->onTurn = [this, i](float v) { model_.setAmpValue(i, v); };
+            dial->onGestureEdge = [this] { model_.endGesture(); };
+            addChildComponent(*dial);
+            dials_.emplace(i, std::move(dial));
+        }
+        for (const std::size_t i : amp.switches)
+        {
+            auto key = std::make_unique<Key>(text(app::ampControls()[i].name), Key::Style::lamp, 17.0f);
+            key->onClick = [this, i]
+            {
+                model_.endGesture(); // every press is its own undo step
+                model_.setAmpValue(i, model_.rig().ampValues[i] > 0.5f ? 0.0f : 1.0f);
+                model_.endGesture();
+            };
+            addChildComponent(*key);
+            options_.emplace(i, std::move(key));
+        }
     }
     switch_.onClick = [this] { model_.toggleAmp(); };
     addAndMakeVisible(switch_);
@@ -250,11 +276,19 @@ void AmpPanel::sync(bool animate)
     amp_.setSelectedId(static_cast<int>(rig.amp) + 1, juce::dontSendNotification);
     amp_.setInk(style.name);
     cabinet_.setSelectedId(static_cast<int>(rig.cabinet) + 1, juce::dontSendNotification);
-    for (std::size_t i = 0; i < dials_.size(); ++i)
+    const app::AmpSpec& spec = app::amps()[rig.amp];
+    for (auto& [i, dial] : dials_)
     {
-        dials_[i]->show(rig.ampValues[i], animate);
-        dials_[i]->setPaint(style.dial, style.plateInk);
+        dial->setVisible(std::ranges::find(spec.dials, i) != spec.dials.end());
+        dial->show(rig.ampValues[i], animate);
+        dial->setPaint(style.dial, style.plateInk);
     }
+    for (auto& [i, key] : options_)
+    {
+        key->setVisible(std::ranges::find(spec.switches, i) != spec.switches.end());
+        key->setToggleState(rig.ampValues[i] > 0.5f, juce::dontSendNotification);
+    }
+    resized(); // each amp arranges its own controls
     switch_.setToggleState(rig.ampOn, juce::dontSendNotification);
     switch_.setNumber(0, style.name);
     repaint();
@@ -280,10 +314,21 @@ void AmpPanel::resized()
     amp_.setBounds(area.getX() + 20, area.getY() + 45, 240, 48);
     cabinet_.setBounds(area.getX() + 21, area.getY() + 110, 238, 40);
     const juce::Rectangle<int> plate(area.getX() + 279, area.getY() + 28, area.getWidth() - 480, 143);
-    const int pitch = (plate.getWidth() - 28 - 108) / 4;
-    for (std::size_t i = 0; i < dials_.size(); ++i)
+    const app::AmpSpec& spec = app::amps()[model_.rig().amp];
+    const auto count = static_cast<int>(spec.dials.size());
+    const int room = plate.getWidth() - (spec.switches.empty() ? 28 : 28 + 96);
+    const int size = juce::jmin(108, room / count);
+    int x = plate.getX() + 14;
+    for (const std::size_t i : spec.dials)
     {
-        dials_[i]->setBounds(plate.getX() + 14 + static_cast<int>(i) * pitch, plate.getY() + 5, 108, 132);
+        dials_.at(i)->setBounds(x, plate.getY() + 5 + (108 - size) / 2, size, size + 24);
+        x += (room - size) / (count - 1);
+    }
+    int y = plate.getY() + 26;
+    for (const std::size_t i : spec.switches)
+    {
+        options_.at(i)->setBounds(plate.getRight() - 14 - 88, y, 88, 40);
+        y += 50;
     }
     switch_.setBounds(window().getX(), window().getBottom() + 10, 158, 86);
 }
@@ -430,6 +475,22 @@ void AmpPanel::paint(juce::Graphics& g)
                             p.setColour(juce::Colour(0xff565c60));
                             p.fillRect(0.0f, y, pane.getWidth(), 1.0f);
                         }
+                    }
+                    else if (look_ == app::AmpLook::bass)
+                    {
+                        juce::Path sheet; // punched steel
+                        sheet.addRectangle(pane);
+                        for (int row = 0; row < 8; ++row)
+                        {
+                            for (int hole = 0; hole < 17; ++hole)
+                            {
+                                sheet.addEllipse(2.0f + 10.0f * static_cast<float>(hole) - (row % 2 == 0 ? 0.0f : 5.0f),
+                                                 1.0f + 10.0f * static_cast<float>(row), 7.6f, 7.6f);
+                            }
+                        }
+                        sheet.setUsingNonZeroWinding(false);
+                        p.setColour(juce::Colour(0xff59636b));
+                        p.fillPath(sheet);
                     }
                     glass(p, pane, 6.0f, 0.9f);
                 });

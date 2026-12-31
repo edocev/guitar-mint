@@ -117,7 +117,7 @@ void Cabinet::setVoice(CabinetVoice voice) noexcept RIG_NONBLOCKING
         filters_[6].set(d.lowPass(5300, 1.25f));
         trim_ = 1.0f;
     }
-    else
+    else if (voice == CabinetVoice::open1x12)
     {
         filters_[0].set(d.highPass(95, 0.75f));
         filters_[1].set(d.peak(190, 0.9f, 2.0f));
@@ -126,6 +126,17 @@ void Cabinet::setVoice(CabinetVoice voice) noexcept RIG_NONBLOCKING
         filters_[4].set(d.peak(1500, 1.5f, 1.0f));
         filters_[5].set(d.lowPass(5000, 0.6f));
         filters_[6].set(d.lowPass(5600, 1.1f));
+        trim_ = 1.0f;
+    }
+    else
+    {
+        filters_[0].set(d.highPass(38, 0.8f));
+        filters_[1].set(d.peak(95, 0.9f, 2.5f));
+        filters_[2].set(d.peak(380, 0.8f, -3.0f));
+        filters_[3].set(d.peak(2900, 0.9f, 4.0f));
+        filters_[4].set(d.peak(1100, 1.2f, -1.0f));
+        filters_[5].set(d.lowPass(5600, 0.6f));
+        filters_[6].set(d.lowPass(6200, 1.1f));
         trim_ = 1.0f;
     }
     reset();

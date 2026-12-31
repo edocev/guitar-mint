@@ -10,6 +10,8 @@ namespace rig::ui
 namespace
 {
 constexpr std::array<const char*, 6> strings{"E", "A", "D", "G", "B", "E"};
+constexpr std::array<const char*, 5> bassStrings{"B", "E", "A", "D", "G"};
+static_assert(strings.size() == dsp::standardTuning.size() && bassStrings.size() == dsp::bassTuning.size());
 const juce::Rectangle<int> displayArea(26, 6, 1212, 480);
 constexpr int scaleLeft = 480;
 constexpr int scaleWidth = 680;
@@ -21,7 +23,6 @@ TunerScreen::TunerScreen()
     {
         auto key = std::make_unique<Key>(strings[i], Key::Style::raised, 24.0f);
         key->setToggleable(true);
-        key->setTitle("String " + juce::String(6 - static_cast<int>(i)) + ", " + strings[i]);
         key->onClick = [this, i]
         {
             picked_ = !(picked_ && string_ == static_cast<int>(i));
@@ -31,12 +32,41 @@ TunerScreen::TunerScreen()
         addAndMakeVisible(*key);
         keys_.push_back(std::move(key));
     }
+    setBass(false);
     setString(1);
+}
+
+std::span<const float> TunerScreen::tuning() const noexcept
+{
+    return bass_ ? std::span<const float>(dsp::bassTuning) : std::span<const float>(dsp::standardTuning);
+}
+
+void TunerScreen::setBass(bool bass)
+{
+    const bool change = bass != bass_;
+    bass_ = bass;
+    const std::size_t count = tuning().size();
+    for (std::size_t i = 0; i < keys_.size(); ++i)
+    {
+        keys_[i]->setVisible(i < count);
+        if (i < count)
+        {
+            const char* name = bass ? bassStrings[i] : strings[i];
+            keys_[i]->setButtonText(name);
+            keys_[i]->setTitle("String " + juce::String(static_cast<int>(count - i)) + ", " + name);
+        }
+    }
+    if (change)
+    {
+        picked_ = false;
+        setString(1);
+        setCents({});
+    }
 }
 
 void TunerScreen::setString(int index)
 {
-    string_ = juce::jlimit(0, static_cast<int>(strings.size()) - 1, index);
+    string_ = juce::jlimit(0, static_cast<int>(tuning().size()) - 1, index);
     for (std::size_t i = 0; i < keys_.size(); ++i)
     {
         keys_[i]->setToggleState(static_cast<int>(i) == string_, juce::dontSendNotification);
@@ -64,11 +94,11 @@ void TunerScreen::hear(std::optional<float> hz, float seconds)
         }
         return;
     }
-    const dsp::StringTuning nearest = dsp::nearestString(*hz);
+    const dsp::StringTuning nearest = dsp::nearestString(*hz, tuning());
     float cents = nearest.cents;
     if (picked_)
     {
-        cents = dsp::centsBetween(*hz, dsp::standardTuning[static_cast<std::size_t>(string_)]);
+        cents = dsp::centsBetween(*hz, tuning()[static_cast<std::size_t>(string_)]);
     }
     else if (nearest.string != string_)
     {
@@ -124,7 +154,8 @@ void TunerScreen::paint(juce::Graphics& g)
 
     g.setColour(colour::onBoard);
     g.setFont(font(Face::extraCondensed, 800, 420));
-    g.drawText(strings[static_cast<std::size_t>(string_)], displayArea.getX() + 20, displayArea.getY(), 380,
+    const auto shown = static_cast<std::size_t>(string_);
+    g.drawText(bass_ ? bassStrings[shown] : strings[shown], displayArea.getX() + 20, displayArea.getY(), 380,
                displayArea.getHeight(), juce::Justification::centred, false);
     g.setFont(font(Face::extraCondensed, 800, 60));
     g.drawText(verdict(), scaleLeft, displayArea.getY() + 90, scaleWidth, 70, juce::Justification::centredLeft, false);

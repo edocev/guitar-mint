@@ -53,14 +53,15 @@ enum class AmpLook : std::uint8_t
     british,
     american,
     modern,
+    bass,
     capture
 };
 
 inline constexpr std::size_t effectCount = 8;
 inline constexpr std::size_t micCount = 8;
 inline constexpr std::size_t maxControls = 3;
-inline constexpr std::size_t ampControlCount = 5;
-inline constexpr std::size_t presetCount = 5;
+inline constexpr std::size_t ampControlCount = 10; // of all amps together
+inline constexpr std::size_t presetCount = 6;
 
 struct EffectSpec
 {
@@ -82,6 +83,9 @@ struct AmpSpec
 {
     std::string_view name;
     AmpLook look;
+    // Which of ampControls() it has, in the order shown. Controls keep their value from one amp to another.
+    std::span<const std::size_t> dials;
+    std::span<const std::size_t> switches = {}; // 0 or 1
 };
 
 [[nodiscard]] std::span<const EffectSpec, effectCount> effects() noexcept;

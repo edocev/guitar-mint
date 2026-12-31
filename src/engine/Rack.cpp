@@ -10,6 +10,9 @@
 
 namespace rig::engine
 {
+static_assert(static_cast<int>(AmpChoice::modern) == static_cast<int>(dsp::AmpVoice::modern) &&
+              static_cast<int>(CabinetChoice::bass4x10) == static_cast<int>(dsp::CabinetVoice::bass4x10));
+
 class Rack::AmpWithCabinet final : public dsp::Effect
 {
 public:
@@ -20,6 +23,7 @@ public:
     void prepare(double sampleRate) override
     {
         amp_.prepare(sampleRate);
+        bassAmp_.prepare(sampleRate);
         cabinet_.prepare(sampleRate);
         design_ = dsp::Design(sampleRate);
         rate_ = sampleRate;
@@ -28,6 +32,7 @@ public:
     void reset() noexcept RIG_NONBLOCKING override
     {
         amp_.reset();
+        bassAmp_.reset();
         cabinet_.reset();
         if (dsp::Impulse* impulse = impulse_.current())
         {
@@ -45,7 +50,7 @@ public:
     {
         choice_ = amp;
         cabinetChoice_ = cabinet;
-        if (amp != AmpChoice::capture)
+        if (amp != AmpChoice::capture && amp != AmpChoice::bass)
         {
             amp_.setVoice(static_cast<dsp::AmpVoice>(amp));
         }
@@ -57,6 +62,11 @@ public:
     }
     void set(std::span<const float> controls) noexcept RIG_NONBLOCKING override
     {
+        if (choice_ == AmpChoice::bass)
+        {
+            bassAmp_.set(controls);
+            return;
+        }
         if (choice_ != AmpChoice::capture)
         {
             amp_.set(controls);
@@ -86,6 +96,10 @@ public:
                 sample = treble_.process(mid_.process(bass_.process(sample))) * level_.next();
             }
         }
+        else if (choice_ == AmpChoice::bass)
+        {
+            bassAmp_.process(left, right);
+        }
         else
         {
             amp_.process(left, right);
@@ -107,13 +121,14 @@ public:
     }
     [[nodiscard]] float latency() const noexcept override
     {
-        return choice_ == AmpChoice::capture ? 0.0f : amp_.latency();
+        return choice_ == AmpChoice::capture ? 0.0f : choice_ == AmpChoice::bass ? bassAmp_.latency() : amp_.latency();
     }
 
 private:
     Handover<dsp::Capture>& capture_;
     Handover<dsp::Impulse>& impulse_;
     dsp::Amp amp_;
+    dsp::BassAmp bassAmp_;
     dsp::Cabinet cabinet_;
     dsp::Design design_{48000.0};
     double rate_ = 48000.0;
@@ -135,7 +150,7 @@ Rack::Rack()
     slots_[7].fill(std::make_unique<dsp::Reverb>(), {4.5f, 5.0f, 2.5f});
     auto amp = std::make_unique<AmpWithCabinet>(capture_, impulse_);
     amp_ = amp.get();
-    slots_[ampSlot].fill(std::move(amp), {5.0f, 5.0f, 6.0f, 5.5f, 6.0f});
+    slots_[ampSlot].fill(std::move(amp), {5.0f, 5.0f, 6.0f, 5.5f, 6.0f, 5.0f, 3.0f, 4.0f, 0.0f, 0.0f});
     using enum PedalId;
     setOrder(std::array{gate, wah, drive}, std::array{chorus, echo, reverb});
 }

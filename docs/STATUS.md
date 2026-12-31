@@ -1,11 +1,13 @@
 # Status
 
-Updated: 2026-12-29
+Updated: 2026-12-31
 
 ## Now
-The app works from end to end on the computer it was written with. Guitar mode, mic mode, eight pedals, three amps, two
-cabinets, own captures and speaker recordings, tuner, saved presets, panel icon, start with the computer.
+The app works from end to end on the computer it was written with. Guitar mode, mic mode, eight pedals, four amps (one for bass),
+three cabinets, own captures and speaker recordings, tuner, saved presets, panel icon, start with the computer.
 **Nobody has listened to it yet.** Everything below is measured, not heard.
+
+The bass amp is on branch `bass`. How it was made: `docs/decisions/0007-bass.md`.
 
 - `src/app/Sound` joins the window, the settings on disk and the engines. `src/app/audio/Session` owns the sound card.
 - Files: `~/.config/guitar-mint/settings.json` and `sounds.json`. `RIG_CONFIG=<folder>` uses another folder.

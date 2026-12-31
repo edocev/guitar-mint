@@ -1,6 +1,7 @@
 #pragma once
 
 #include "dsp/amp/Amp.h"
+#include "dsp/amp/BassAmp.h"
 #include "dsp/amp/Cabinet.h"
 #include "dsp/amp/Capture.h"
 #include "engine/Handover.h"
@@ -26,19 +27,21 @@ enum class PedalId : std::uint8_t // same order as the app's catalogue
     reverb
 };
 inline constexpr std::size_t pedalCount = 8;
-inline constexpr std::size_t ampControls = 5;
+inline constexpr std::size_t ampControls = dsp::BassAmp::controlCount;
 
 enum class AmpChoice : std::uint8_t
 {
     british,
     american,
     modern,
+    bass,
     capture // without a loaded file the signal passes unchanged
 };
 enum class CabinetChoice : std::uint8_t
 {
     closed4x12,
     open1x12,
+    bass4x10,
     recording
 };
 

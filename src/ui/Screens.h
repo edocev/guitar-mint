@@ -4,6 +4,7 @@
 
 #include <memory>
 #include <optional>
+#include <span>
 
 namespace rig::ui
 {
@@ -13,6 +14,7 @@ public:
     TunerScreen();
     void setCents(std::optional<float> cents); // nothing while no note is heard
     void setString(int index);
+    void setBass(bool bass); // a five string bass instead of a guitar
     /// Follows the pitch to the nearest string, unless the player picked one. Clicking it again lets go.
     void hear(std::optional<float> hz, float seconds);
     [[nodiscard]] bool picked() const noexcept { return picked_; }
@@ -23,9 +25,11 @@ public:
     void resized() override;
 
 private:
+    [[nodiscard]] std::span<const float> tuning() const noexcept;
+
     std::vector<std::unique_ptr<Key>> keys_;
     int string_ = 1;
-    bool picked_ = false;
+    bool picked_ = false, bass_ = false;
     float sinceNote_ = 0.0f;
     std::optional<float> cents_;
     Picture display_, glass_;

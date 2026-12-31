@@ -51,13 +51,28 @@ constexpr std::array<MicSpec, micCount> micTable{{
     {MicId::reverb, "Reverb", micReverb},
 }};
 
-constexpr std::array<ControlSpec, ampControlCount> ampTable{
-    {{"Gain", 5}, {"Bass", 5}, {"Mid", 6}, {"Treble", 5.5f}, {"Level", 6}}};
-constexpr std::array ampModels{AmpSpec{"British crunch", AmpLook::british},
-                               AmpSpec{"American clean", AmpLook::american},
-                               AmpSpec{"Modern high gain", AmpLook::modern}, AmpSpec{"Your capture", AmpLook::capture}};
-constexpr std::array<std::string_view, 3> cabinetTable{"4x12 closed back", "1x12 open back", "Your cabinet"};
-constexpr std::array<std::string_view, presetCount> presetTable{"Clean", "Crunch", "Heavy", "Space", "Funk"};
+constexpr std::array<ControlSpec, ampControlCount> ampTable{{{"Gain", 5},
+                                                             {"Bass", 5},
+                                                             {"Mid", 6},
+                                                             {"Treble", 5.5f},
+                                                             {"Level", 6},
+                                                             {"Blend", 5},
+                                                             {"Voice", 3},
+                                                             {"Comp", 4},
+                                                             {"Growl", 0, {}, 0, 1},
+                                                             {"Bite", 0, {}, 0, 1}}};
+constexpr std::array<std::size_t, 5> guitarDials{0, 1, 2, 3, 4};
+constexpr std::array<std::size_t, 8> bassDials{0, 5, 6, 7, 1, 2, 3, 4};
+constexpr std::array<std::size_t, 2> bassSwitches{8, 9};
+constexpr std::array ampModels{AmpSpec{"British crunch", AmpLook::british, guitarDials},
+                               AmpSpec{"American clean", AmpLook::american, guitarDials},
+                               AmpSpec{"Modern high gain", AmpLook::modern, guitarDials},
+                               AmpSpec{"Modern bass", AmpLook::bass, bassDials, bassSwitches},
+                               AmpSpec{"Your capture", AmpLook::capture, guitarDials}};
+constexpr std::array<std::string_view, 4> cabinetTable{"4x12 closed back", "1x12 open back", "4x10 bass",
+                                                       "Your cabinet"};
+constexpr std::array<std::string_view, presetCount> presetTable{"Clean", "Crunch", "Heavy",
+                                                                "Space", "Funk",   "Metal bass"};
 } // namespace
 
 std::span<const EffectSpec, effectCount> effects() noexcept

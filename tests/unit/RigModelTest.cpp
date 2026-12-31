@@ -1,5 +1,6 @@
 #include "app/RigModel.h"
 
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <limits>
 
@@ -24,6 +25,20 @@ TEST_CASE("The catalogue lists every item at its own position, with a valid star
     {
         CHECK(static_cast<std::size_t>(effects()[i].id) == i);
         CHECK(effects()[i].controls.size() <= maxControls);
+    }
+    for (std::size_t i = 0; i < amps().size(); ++i)
+    {
+        CHECK(static_cast<std::size_t>(amps()[i].look) == i);
+        for (const auto list : {amps()[i].dials, amps()[i].switches})
+        {
+            CHECK(std::ranges::all_of(list, [](std::size_t c) { return c < ampControlCount; }));
+        }
+    }
+    const RigModel model;
+    for (const RigModel::Preset& preset : model.presets())
+    {
+        CHECK(preset.ampValues[4] > 0.0f);
+        CHECK(preset.ampValues[5] > 0.0f); // also the controls its own amp does not have
     }
     for (std::size_t i = 0; i < micCount; ++i)
     {
