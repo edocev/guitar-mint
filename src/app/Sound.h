@@ -64,9 +64,11 @@ private:
     void save();
     void loadCaptureNow();
     void loadCabinetNow();
+    void skipWhatCrashed();
     [[nodiscard]] static juce::String nameOf(const std::string& path);
 
     juce::File file_, soundsFile_;
+    juce::File openingCapture_, openingCabinet_; // exist only while such a file is being read
     Preferences preferences_;
     bool firstStart_ = false, hear_ = false, unsaved_ = false;
     RigModel* model_ = nullptr;

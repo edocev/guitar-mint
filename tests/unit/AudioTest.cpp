@@ -572,9 +572,10 @@ TEST_CASE("It is known whether a call is listening")
 TEST_CASE("A second start asks the first one to show itself")
 {
     const std::string name = "rig-test-" + std::to_string(getpid());
+    const std::string lock = (std::filesystem::temp_directory_path() / name).string();
     {
-        const rig::app::SingleInstance one(name);
-        const rig::app::SingleInstance two(name);
+        const rig::app::SingleInstance one(name, lock);
+        const rig::app::SingleInstance two(name, lock);
         CHECK(one.first());
         CHECK_FALSE(two.first());
         CHECK_FALSE(one.asked());
@@ -582,7 +583,11 @@ TEST_CASE("A second start asks the first one to show itself")
         two.askToShow();
         CHECK(one.asked());
         CHECK_FALSE(one.asked());
-        CHECK(rig::app::SingleInstance(name + "-other").first());
+        CHECK(rig::app::SingleInstance(name + "-other", lock + "-other").first());
     }
-    CHECK(rig::app::SingleInstance(name).first()); // the name is free again
+    CHECK(rig::app::SingleInstance(name, lock).first());            // free again
+    const rig::app::SingleInstance squatter(name, lock + "-other"); // someone else took the name
+    CHECK(rig::app::SingleInstance(name, lock).first());
+    std::filesystem::remove(lock);
+    std::filesystem::remove(lock + "-other");
 }

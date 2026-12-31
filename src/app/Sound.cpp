@@ -6,6 +6,7 @@
 #include "app/files/Capture.h"
 
 #include <chrono>
+#include <utility>
 
 namespace rig::app
 {
@@ -19,14 +20,31 @@ bool ready(const std::future<juce::String>& work)
 
 Sound::Sound(const juce::File& folder)
     : file_(folder.getChildFile("settings.json")), soundsFile_(folder.getChildFile("sounds.json")),
+      openingCapture_(folder.getChildFile("opening-capture")), openingCabinet_(folder.getChildFile("opening-cabinet")),
       preferences_(Preferences::load(file_)), firstStart_(!preferences_.startedBefore), rate_(preferences_.rate),
       session_(guitar_, mic_, folder.getFullPathName().toStdString(), &guitar_.music())
 {
     setVolume(preferences_.volume);
     setMusic(preferences_.music);
     preferences_.startedBefore = true;
+    skipWhatCrashed();
     loadCaptureNow();
     loadCabinetNow();
+}
+
+/// A file that ended the program last time would do so at every start.
+void Sound::skipWhatCrashed()
+{
+    for (const auto& [opening, path] :
+         {std::pair{&openingCapture_, &preferences_.capture}, std::pair{&openingCabinet_, &preferences_.cabinet}})
+    {
+        if (opening->existsAsFile())
+        {
+            path->clear();
+            static_cast<void>(preferences_.save(file_)); // first, in case the program is ended now
+            opening->deleteFile();
+        }
+    }
 }
 
 Sound::~Sound()
@@ -151,8 +169,9 @@ void Sound::loadCaptureNow()
                            {
                                before.wait(); // so that an older file never overtakes a newer one
                            }
-
+                           openingCapture_.create();
                            LoadedCapture loaded = loadCapture(path, rate);
+                           openingCapture_.deleteFile();
                            if (loaded.capture != nullptr)
                            {
                                guitar_.rack().give(std::move(loaded.capture));
@@ -176,8 +195,9 @@ void Sound::loadCabinetNow()
                            {
                                before.wait(); // so that an older file never overtakes a newer one
                            }
-
+                           openingCabinet_.create();
                            LoadedCabinet loaded = loadCabinet(juce::File(path), rate);
+                           openingCabinet_.deleteFile();
                            if (loaded.impulse != nullptr)
                            {
                                guitar_.rack().give(std::move(loaded.impulse));

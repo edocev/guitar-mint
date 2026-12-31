@@ -12,10 +12,11 @@ using namespace std::chrono_literals;
 
 namespace
 {
-std::string pipePath()
+std::string pipePath(const std::string& fallback)
 {
     const char* folder = std::getenv("XDG_RUNTIME_DIR"); // NOLINT(concurrency-mt-unsafe): nobody changes it
-    return (folder != nullptr ? std::string(folder) : "/tmp") + "/guitar-mint-" + std::to_string(getuid());
+    // Never in /tmp, where other people on this computer could put something in its place.
+    return (folder != nullptr ? std::string(folder) : fallback) + "/guitar-mint-" + std::to_string(getuid());
 }
 } // namespace
 
@@ -43,7 +44,7 @@ const ServerDevice* chooseMic(const std::vector<ServerDevice>& sources, const st
 
 Session::Session(engine::Processor& guitar, engine::Processor& mic, const std::string& folder, engine::Music* music)
     : guitar_(guitar), mic_(mic), music_(music), speakers_(folder + "/speakers-to-restore"),
-      musicSink_(folder + "/music-to-remove"), virtualMic_(folder + "/mic-to-restore", pipePath())
+      musicSink_(folder + "/music-to-remove"), virtualMic_(folder + "/mic-to-restore", pipePath(folder))
 {
     thread_ = std::thread([this] { run(); });
 }

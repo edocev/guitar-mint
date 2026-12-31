@@ -35,7 +35,9 @@ public:
         if (!demo && !commandLine.contains("--smoke-test"))
         {
             const juce::File folder = rig::app::configFolder();
-            instance_ = std::make_unique<rig::app::SingleInstance>(folder.getFullPathName().toStdString());
+            folder.createDirectory();
+            instance_ = std::make_unique<rig::app::SingleInstance>(
+                folder.getFullPathName().toStdString(), folder.getChildFile("running").getFullPathName().toStdString());
             if (!instance_->first())
             {
                 if (!commandLine.contains("--hidden"))

@@ -11,7 +11,7 @@ if [ "$1" = --remove ]; then
   exit
 fi
 cmake --preset release >/dev/null
-cmake --build --preset release --target guitar_mint -j "$(nproc)" | tail -1
+cmake --build --preset release --target guitar_mint -j "$(nproc)" >/dev/null
 mkdir -p "$(dirname "$program")" "$(dirname "$entry")"
 # A new file instead of writing over the old one, which may be running.
 cp "build/release/src/guitar_mint_artefacts/RelWithDebInfo/Guitar Mint" "$program.new"

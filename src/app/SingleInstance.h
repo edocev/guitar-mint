@@ -5,11 +5,12 @@
 namespace rig::app
 {
 /// Makes sure the program runs once per user, as two would fight over the card. Starting it again asks the first one
-/// to show itself. The kernel forgets the name when the program ends, also after a crash.
+/// to show itself. The kernel forgets the lock and the name when the program ends, also after a crash.
 class SingleInstance
 {
 public:
-    explicit SingleInstance(const std::string& name);
+    /// The file decides who is first. The name is only for asking, as other people on this computer could take it.
+    SingleInstance(const std::string& name, const std::string& lockFile);
     ~SingleInstance();
     SingleInstance(const SingleInstance&) = delete;
     SingleInstance& operator=(const SingleInstance&) = delete;
@@ -22,7 +23,7 @@ public:
 
 private:
     std::string address_;
-    int socket_ = -1;
-    bool first_ = true; // also if sockets do not work at all: better twice than never
+    int socket_ = -1, lock_ = -1;
+    bool first_ = true; // also if locks do not work at all: better twice than never
 };
 } // namespace rig::app

@@ -501,6 +501,54 @@ TEST_CASE("Preferences survive saving, and a damaged file gives the defaults")
     CHECK(repaired.volume == 100.0f);
 }
 
+TEST_CASE("A speaker recording that claims impossible sizes is refused")
+{
+    // An RF64 file with 65535 channels, a rate of 4 GHz and 2^60 bytes of sound, in 80 bytes.
+    juce::MemoryOutputStream out;
+    out.write("RF64", 4);
+    out.writeInt(-1);
+    out.write("WAVEds64", 8);
+    out.writeInt(28);
+    out.writeInt64(1LL << 60);
+    out.writeInt64(1LL << 60);
+    out.writeInt64(1LL << 44);
+    out.writeInt(0);
+    out.write("fmt ", 4);
+    out.writeInt(16);
+    out.writeShort(1);
+    out.writeShort(static_cast<short>(65535));
+    out.writeInt(-16);
+    out.writeInt(-1);
+    out.writeShort(static_cast<short>(65534));
+    out.writeShort(16);
+    out.write("data", 4);
+    out.writeInt(-1);
+    const juce::TemporaryFile temporary(".wav");
+    REQUIRE(temporary.getFile().replaceWithData(out.getData(), out.getDataSize()));
+    CHECK(app::loadCabinet(temporary.getFile(), 48000.0).impulse == nullptr);
+}
+
+TEST_CASE("A file that ended the program while it was opened is not opened again at the next start")
+{
+    const juce::File folder = juce::File::createTempFile("");
+    REQUIRE(folder.createDirectory());
+    app::Preferences p;
+    p.mic = true;
+    p.capture = "/no/such.nam";
+    p.cabinet = "/no/such.wav";
+    REQUIRE(p.save(folder.getChildFile("settings.json")));
+    folder.getChildFile("opening-capture").create();
+    {
+        const app::Sound sound(folder);
+        CHECK_FALSE(sound.hasCapture());
+        CHECK(sound.hasCabinet());
+    }
+    CHECK_FALSE(folder.getChildFile("opening-capture").exists());
+    CHECK_FALSE(folder.getChildFile("opening-cabinet").exists());
+    CHECK(app::Preferences::load(folder.getChildFile("settings.json")).capture.empty());
+    folder.deleteRecursively();
+}
+
 TEST_CASE("Sounds survive saving, and a damaged file cannot break anything")
 {
     app::RigModel first;

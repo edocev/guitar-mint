@@ -14,6 +14,7 @@ PATTERNS = {
     "audio device serial": r"MiniFuse_\d_\d{6,}",
 }
 SKIP = {"LICENSE"}
+PICTURES = {".png"}  # compressed, so any match in them is chance
 
 
 def scan(text):
@@ -28,7 +29,7 @@ def main():
     found = []
     for name in filter(None, listed):
         path = ROOT / name
-        if name in SKIP or not path.is_file():
+        if name in SKIP or path.suffix in PICTURES or not path.is_file():
             continue
         for number, line in enumerate(path.read_text(errors="ignore").splitlines(), 1):
             found += [f"{name}:{number}: {kind}" for kind in scan(line)]

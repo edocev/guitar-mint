@@ -1,14 +1,15 @@
 #include "app/files/Capture.h"
 
+#include "app/files/CaptureCheck.h"
 #include "dsp/effects/Effect.h"
 
 #include <NAM/get_dsp.h>
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <cstdint>
 #include <exception>
 #include <fstream>
+#include <stdexcept>
 
 namespace rig::app
 {
@@ -46,28 +47,23 @@ private:
 };
 constexpr const char* unreadable = "This file could not be read as an amp capture";
 
-/// The library reads an LSTM's numbers without checking that there are enough, so this counts them first.
-bool complete(const nlohmann::json& json)
+/// Reads the file with a limit on its size and on how deep it nests, as copying a very deep one would use up the stack.
+nlohmann::json parse(const std::filesystem::path& file)
 {
-    if (json.at("architecture") != "LSTM")
+    if (!std::filesystem::is_regular_file(file) || std::filesystem::file_size(file) > 64U << 20U)
     {
-        return true; // the others are counted by the library
+        throw std::runtime_error("not a capture");
     }
-    const nlohmann::json& config = json.at("config");
-    const auto layers = config.at("num_layers").get<std::int64_t>();
-    const auto input = config.at("input_size").get<std::int64_t>();
-    const auto hidden = config.at("hidden_size").get<std::int64_t>();
-    const auto outputs = config.value("out_channels", std::int64_t{1});
-    for (const std::int64_t size : {layers, input, hidden, outputs})
-    {
-        if (size < 1 || size > 4096)
-        {
-            return false;
-        }
-    }
-    const auto cell = [hidden](std::int64_t from) { return 4 * hidden * (from + hidden) + 4 * hidden + 2 * hidden; };
-    const std::int64_t needed = cell(input) + (layers - 1) * cell(hidden) + outputs * (hidden + 1);
-    return json.at("weights").size() == static_cast<std::size_t>(needed);
+    std::ifstream in(file);
+    return nlohmann::json::parse(in,
+                                 [](int depth, nlohmann::json::parse_event_t, const nlohmann::json&)
+                                 {
+                                     if (depth > 32)
+                                     {
+                                         throw std::runtime_error("nested too deep");
+                                     }
+                                     return true;
+                                 });
 }
 } // namespace
 
@@ -75,10 +71,10 @@ LoadedCapture loadCapture(const std::filesystem::path& file, double sampleRate)
 {
     try
     {
-        const nlohmann::json json = nlohmann::json::parse(std::ifstream(file));
-        if (!complete(json))
+        const nlohmann::json json = parse(file);
+        if (!isSafeCapture(json))
         {
-            return {nullptr, unreadable};
+            return {nullptr, "This capture is damaged, or of a kind that is not supported"};
         }
         std::unique_ptr<nam::DSP> model = nam::get_dsp(json);
         if (model == nullptr || model->NumInputChannels() != 1 || model->NumOutputChannels() != 1)

@@ -7,7 +7,7 @@ The app works from end to end on the computer it was written with. Guitar mode, 
 three cabinets, own captures and speaker recordings, tuner, saved presets, panel icon, start with the computer.
 **Nobody has listened to it yet.** Everything below is measured, not heard.
 
-The bass amp is on branch `bass`. How it was made: `docs/decisions/0007-bass.md`.
+How the bass amp was made: `docs/decisions/0007-bass.md`.
 
 In guitar mode other programs are heard through the app, with their own volume: `docs/decisions/0008-music-while-playing.md`.
 
@@ -28,21 +28,20 @@ In guitar mode other programs are heard through the app, with their own volume: 
 - A real call with "Processed mic", "Hear myself", and unplugging the card while playing.
 - The questions and menus of the panel icon were not clicked by a test.
 - PipeWire, other interfaces, other desktops.
-- CI has never run, because the repository is not published. RealtimeSanitizer runs only there. Locally a test counts
+- RealtimeSanitizer runs only in CI. Locally a test counts
   memory requests while playing, and finds none.
 
 ## Next step
 1. The listening checklist, and fixing what it finds.
 2. 30 minutes of playing without a dropout.
-3. Publishing, once approved. The name is Guitar Mint (`RIG_PRODUCT_NAME` in `CMakeLists.txt`). Whether anyone else
-   uses that name has not been checked.
+3. Making the repository public, once approved, and turning on private vulnerability reporting there.
 
 ## Known issues
 - After a crash, calls hear silence until the app starts again, and after a crash in guitar mode so do the speakers.
   See ADR 0006 and 0008.
 - Switching back to a capture may let through a little of the last note played with it, as it has no quick reset.
-- A damaged capture is refused with a message. A WaveNet file made to lie about its size on purpose could still crash
-  the app, as the library reads its numbers before it counts them. Worth reporting to its authors.
+- Captures are checked strictly before the library reads them (`src/app/files/CaptureCheck`), as it trusts the sizes in a
+  file. This also refuses rare kinds: ConvNet, Linear, FiLM, a condition model, and slimmable WaveNets.
 - Captures play only at the sample rate they were made for.
 - On processors without AVX2 captures may be too slow. There is no ARM version of the fast path.
 - JUCE's helper tool must be built with our compiler, not the system default. Handled in `cmake/Dependencies.cmake`.

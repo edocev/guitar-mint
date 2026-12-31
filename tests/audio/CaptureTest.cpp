@@ -2,10 +2,12 @@
 #include "Signals.h"
 #include "engine/GuitarEngine.h"
 
+#include <NAM/get_dsp.h>
 #include <catch2/catch_test_macros.hpp>
 #include <cstdlib>
 #include <dlfcn.h>
 #include <fstream>
+#include <random>
 #include <unistd.h>
 
 using namespace rig;
@@ -73,6 +75,149 @@ TEST_CASE("Files that are not captures are refused with a reason")
     const app::LoadedCapture wrongRate = app::loadCapture(std::filesystem::path(RIG_NAM_EXAMPLES) / "A2.nam", 44100.0);
     CHECK_FALSE(wrongRate.capture);
     CHECK(wrongRate.problem.find("48 kHz") != std::string::npos);
+}
+
+namespace
+{
+nlohmann::json example(const char* name)
+{
+    std::ifstream in(std::filesystem::path(RIG_NAM_EXAMPLES) / name);
+    return nlohmann::json::parse(in);
+}
+
+/// Loads it, and plays it if it was accepted.
+bool plays(const std::string& text)
+{
+    const auto file = std::filesystem::temp_directory_path() / ("rig-odd-" + std::to_string(getpid()) + ".nam");
+    std::ofstream(file) << text;
+    const app::LoadedCapture loaded = app::loadCapture(file, 48000.0);
+    std::filesystem::remove(file);
+    std::array<float, dsp::tick> sound{};
+    for (int i = 0; loaded.capture != nullptr && i < 20; ++i)
+    {
+        sound.fill(0.1f);
+        loaded.capture->process(sound);
+    }
+    return loaded.capture != nullptr;
+}
+} // namespace
+
+TEST_CASE("Captures made to attack the player are refused")
+{
+    const nlohmann::json good = example("wavenet.nam");
+    REQUIRE(plays(good.dump()));
+    const auto refused = [&good](const char* where, const nlohmann::json& value)
+    {
+        nlohmann::json bad = good;
+        bad[nlohmann::json::json_pointer(where)] = value;
+        INFO(where << " = " << value.dump());
+        CHECK_FALSE(plays(bad.dump()));
+    };
+    for (const nlohmann::json& size : std::vector<nlohmann::json>{-7, 0, 2147483647, -2147483648LL, 4294967297LL,
+                                                                  18446744073709551615ULL, 1e30, "1", nullptr})
+    {
+        refused("/config/layers/0/dilations/0", size);
+        for (const char* key : {"channels", "kernel_size", "head_size", "input_size", "condition_size", "groups_input",
+                                "groups_input_mixin", "bottleneck"})
+        {
+            refused((std::string("/config/layers/0/") + key).c_str(), size);
+        }
+    }
+    refused("/config/layers/0/dilations", nlohmann::json::array());
+    refused("/config/layers/0/head1x1", {{"active", true}, {"out_channels", 3}, {"groups", 0}});
+    refused("/config/layers/0/activation", {{"type", "PReLU"}, {"negative_slopes", {0.1}}});
+    refused("/config/condition_dsp", good);
+    refused("/config/head", {{"channels", 1}});
+    refused("/version", std::string(100000, '1'));
+    refused("/architecture", "ConvNet");
+    refused("/architecture", "Sequential");
+
+    // Each of these got past an earlier version of the check.
+    CHECK_FALSE(
+        plays(R"({"version":"0.5.0","architecture":"WaveNet","weights":[0,0,0,0,0,0,0,0],"config":{"head_scale":1,
+"layers":[{"input_size":1,"condition_size":1,"channels":1,"head_size":1,"head_bias":false,"kernel_size":1,"dilations":[1],
+"activation":"ReLU","slimmable":{"active":false,"method":"slice_channels_uniform"}}],"model":{"head_scale":1,"layers":[
+{"input_size":1,"condition_size":1,"channels":4096,"head_size":1,"head_bias":false,"kernel_size":1,"dilations":[1],
+"activation":"ReLU","slimmable":{"method":"slice_channels_uniform"}}]}}})"));
+    CHECK_FALSE(plays(R"({"version":"0.5.0","architecture":"SlimmableContainer","weights":[],"config":{"submodels":[
+{"max_value":1,"model":{"version":"0.5.0","architecture":"LSTM","sample_rate":4e9,"config":{"num_layers":1,"input_size":1,
+"hidden_size":1},"weights":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]}}]}})"));
+    nlohmann::json slow{{"version", "0.5.0"}, {"architecture", "WaveNet"}, {"config", {{"head_scale", 1}}}};
+    slow["weights"] = std::vector<float>(4097);
+    slow["config"]["layers"] = nlohmann::json::array();
+    for (int i = 0; i < 16; ++i)
+    {
+        slow["config"]["layers"].push_back({{"input_size", 1},
+                                            {"condition_size", 1},
+                                            {"channels", 1},
+                                            {"head_size", 1},
+                                            {"head_bias", false},
+                                            {"kernel_size", 123},
+                                            {"dilations", {65536, 65536}},
+                                            {"activation", "ReLU"}});
+    }
+    CHECK_FALSE(plays(slow.dump()));
+
+    nlohmann::json shorter = good;
+    shorter["weights"].erase(0);
+    CHECK_FALSE(plays(shorter.dump()));
+    nlohmann::json nested = example("slimmable_container.nam");
+    REQUIRE(plays(nested.dump()));
+    nested["config"]["submodels"][0]["model"]["config"]["hidden_size"] = 300;
+    CHECK_FALSE(plays(nested.dump()));
+    CHECK_FALSE(plays(std::string(1000000, '[')));
+    CHECK_FALSE(plays(R"({"metadata":)" + std::string(100000, '[') + std::string(100000, ']') + "}"));
+}
+
+TEST_CASE("Captures with random damage never do harm")
+{
+    std::mt19937 random(11);
+    const auto pick = [&random](std::size_t below) { return static_cast<std::size_t>(random()) % below; };
+    const std::vector<nlohmann::json> odd{-1,
+                                          0,
+                                          1,
+                                          2,
+                                          3,
+                                          5,
+                                          16,
+                                          100000,
+                                          -2147483648LL,
+                                          0.5,
+                                          "none",
+                                          "gated",
+                                          "Tanh",
+                                          true,
+                                          false,
+                                          nullptr,
+                                          nlohmann::json::array(),
+                                          nlohmann::json::object()};
+    const char* more = std::getenv("RIG_FUZZ_ROUNDS"); // NOLINT(concurrency-mt-unsafe): nobody changes it
+    const int rounds = more != nullptr ? std::stoi(more) : 150;
+    int accepted = 0;
+    for (const char* name : {"wavenet.nam", "lstm.nam", "slimmable_container.nam", "A2.nam",
+                             "wavenet_a2_feature_test.nam", "slimmable_wavenet.nam"})
+    {
+        const nlohmann::json good = example(name);
+        std::vector<std::string> places;
+        const nlohmann::json flat = good.flatten();
+        for (const auto& [place, value] : flat.items())
+        {
+            if (place.find("weights") == std::string::npos && place.find("metadata") == std::string::npos)
+            {
+                places.push_back(place);
+            }
+        }
+        for (int round = 0; round < rounds; ++round)
+        {
+            nlohmann::json bad = good;
+            for (std::size_t i = 0; i <= pick(2); ++i)
+            {
+                bad[nlohmann::json::json_pointer(places[pick(places.size())])] = odd[pick(odd.size())];
+            }
+            accepted += plays(bad.dump()) ? 1 : 0;
+        }
+    }
+    CHECK(accepted > 0); // some damage does not matter, and then it still plays
 }
 
 TEST_CASE("Playing never asks the system for memory")
